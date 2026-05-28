@@ -89,7 +89,7 @@ class ClerkUserProfileNativeView(context: Context) : FrameLayout(context) {
           } catch (e: Exception) {
             Log.w(TAG, "Client.getSkippingClientId() after UserProfile sign-out failed: ${e.message}")
           }
-          sendEvent("signedOut", emptyMap())
+          ClerkExpoModule.emitAuthStateChange("signedOut", null)
         }
         if (session != null) {
           hadSession = true
@@ -106,7 +106,7 @@ class ClerkUserProfileNativeView(context: Context) : FrameLayout(context) {
               clerkTheme = Clerk.customTheme,
               onDismiss = {
                 Log.d(TAG, "Profile dismissed")
-                sendEvent("dismissed", emptyMap())
+                sendEvent("dismissed")
               }
             )
           }
@@ -127,16 +127,10 @@ class ClerkUserProfileNativeView(context: Context) : FrameLayout(context) {
     }
   }
 
-  private fun sendEvent(type: String, data: Map<String, Any?>) {
+  private fun sendEvent(type: String) {
     val reactContext = context as? ReactContext ?: return
     val eventData = Arguments.createMap().apply {
       putString("type", type)
-      val jsonString = try {
-        org.json.JSONObject(data).toString()
-      } catch (e: Exception) {
-        "{}"
-      }
-      putString("data", jsonString)
     }
     reactContext.getJSModule(RCTEventEmitter::class.java)
       .receiveEvent(id, "onProfileEvent", eventData)
