@@ -173,7 +173,10 @@ const GOOGLE_IDP_MODES = ['metadataFile', 'manual'] as const satisfies readonly 
 const SamlGoogleIdentityProviderMetadataStep = (): JSX.Element => {
   const card = useCardState();
   const { goNext, goPrev, isFirstStep } = useWizard();
-  const { enterpriseConnection, updateEnterpriseConnection } = useConfigureSSO();
+  const {
+    enterpriseConnection,
+    mutations: { updateConnection },
+  } = useConfigureSSO();
 
   const samlConnection = enterpriseConnection?.samlConnection;
   const hasExistingManualConfig = Boolean(
@@ -302,7 +305,7 @@ const SamlGoogleIdentityProviderMetadataStep = (): JSX.Element => {
         manual: { signOnUrl: signOnUrlField.value, issuer: issuerField.value, certFile },
       });
 
-      await updateEnterpriseConnection(enterpriseConnection.id, { saml });
+      await updateConnection(enterpriseConnection.id, { saml });
       void goNext();
     } catch (err) {
       if (mode === 'metadataFile') {

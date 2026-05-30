@@ -36,11 +36,13 @@ vi.mock('../ConfigureSSOContext', () => ({
     enterpriseConnection: connectionMockState.current,
     provider: undefined,
     setProvider,
-    deleteEnterpriseConnection,
     initialStepId: 'confirmation',
     contentRef: { current: null },
-    createEnterpriseConnection: vi.fn(),
-    updateEnterpriseConnection: vi.fn(),
+    // The dialog reads the reverification-wrapped delete mutation off the
+    // bundled `mutations` object instead of a raw `deleteEnterpriseConnection`.
+    mutations: {
+      deleteConnection: deleteEnterpriseConnection,
+    },
     isDomainTakenByOtherOrg: false,
   }),
 }));

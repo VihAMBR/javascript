@@ -1,5 +1,3 @@
-import { useReverification } from '@clerk/shared/react';
-
 import { Col, descriptors, localizationKeys } from '@/customizables';
 import { Card } from '@/elements/Card';
 import { useCardState, withCardStateProvider } from '@/elements/contexts';
@@ -49,10 +47,12 @@ export const ResetConnectionDialog = (props: ResetConnectionDialogProps): JSX.El
 const ResetConnectionDialogContent = withCardStateProvider((props: ResetConnectionDialogProps) => {
   const { onClose, confirmationValue } = props;
   const card = useCardState();
-  const { enterpriseConnection, deleteEnterpriseConnection, setProvider } = useConfigureSSO();
+  const {
+    enterpriseConnection,
+    setProvider,
+    mutations: { deleteConnection },
+  } = useConfigureSSO();
   const { goToStep } = useWizard();
-
-  const deleteConnection = useReverification((id: string) => deleteEnterpriseConnection(id));
 
   const confirmationField = useFormControl('deleteConfirmation', '', {
     type: 'text',
