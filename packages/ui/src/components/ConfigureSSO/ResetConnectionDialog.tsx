@@ -9,7 +9,7 @@ import { useFormControl } from '@/ui/utils/useFormControl';
 import { handleError } from '@/utils/errorHandler';
 
 import { useConfigureSSO } from './ConfigureSSOContext';
-import { useWizard } from './elements/Wizard';
+import { useWizardMachine } from './elements/WizardMachineContext';
 
 type ResetConnectionDialogProps = {
   isOpen: boolean;
@@ -52,7 +52,7 @@ const ResetConnectionDialogContent = withCardStateProvider((props: ResetConnecti
     setProvider,
     mutations: { deleteConnection },
   } = useConfigureSSO();
-  const { goToStep } = useWizard();
+  const { dispatch } = useWizardMachine();
 
   const confirmationField = useFormControl('deleteConfirmation', '', {
     type: 'text',
@@ -73,7 +73,9 @@ const ResetConnectionDialogContent = withCardStateProvider((props: ResetConnecti
     try {
       await deleteConnection(enterpriseConnection.id);
       setProvider(undefined);
-      await goToStep('select-provider');
+      // RESET force-enables select-provider: `facts.hasConnection` won't have
+      // refetched after the delete, so a plain GOTO would be gated out.
+      dispatch({ type: 'RESET' });
       onClose();
     } catch (err) {
       handleError(err as Error, [confirmationField], card.setError);

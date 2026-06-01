@@ -9,7 +9,7 @@ import { handleError } from '@/utils/errorHandler';
 
 import { useConfigureSSO } from '../ConfigureSSOContext';
 import { Step } from '../elements/Step';
-import { useWizard } from '../elements/Wizard';
+import { useWizardMachine } from '../elements/WizardMachineContext';
 import { ResetConnectionDialog } from '../ResetConnectionDialog';
 
 export const ConfirmationStep = (): JSX.Element => {
@@ -158,7 +158,7 @@ const DomainSection = (): JSX.Element | null => {
 
 const ConfigurationDetailsSection = (): JSX.Element => {
   const { enterpriseConnection } = useConfigureSSO();
-  const { goToStep } = useWizard();
+  const { dispatch } = useWizardMachine();
 
   // This will later be expanded to support OIDC connections as well
   const samlConnection = enterpriseConnection?.samlConnection;
@@ -240,9 +240,10 @@ const ConfigurationDetailsSection = (): JSX.Element => {
         <Flex justify='start'>
           <Button
             elementDescriptor={descriptors.configureSSOConfirmationReconfigureButton}
-            variant='outline'
-            size='sm'
-            onClick={() => goToStep('configure')}
+            id='configureAgain'
+            onClick={() => dispatch({ type: 'GOTO', step: 'configure' })}
+            variant='ghost'
+            colorScheme='primary'
             localizationKey={localizationKeys('configureSSO.confirmation.configurationSection.configureAgainLink')}
           />
         </Flex>
