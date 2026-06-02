@@ -2,7 +2,7 @@ import type { EmailAddressResource } from '@clerk/shared/types';
 import { describe, expect, it, vi } from 'vitest';
 
 import type { WizardFacts } from '../../data/deriveFacts';
-import type { ConfigureSSOMutations } from '../../data/useConfigureSSOMutations';
+import type { EnterpriseConnectionMutations } from '../../hooks/useEnterpriseConnectionMutations';
 import type { WizardStepId } from '../../types';
 import type { SubmitCtx } from '../submit';
 import { submitSelectProvider, submitVerifyDomain } from '../submit';
@@ -17,7 +17,7 @@ const baseFacts: WizardFacts = {
   provider: undefined,
 };
 
-const makeMutations = (overrides: Partial<ConfigureSSOMutations> = {}): ConfigureSSOMutations => ({
+const makeMutations = (overrides: Partial<EnterpriseConnectionMutations> = {}): EnterpriseConnectionMutations => ({
   createConnection: vi.fn().mockResolvedValue(undefined),
   updateConnection: vi.fn().mockResolvedValue(undefined),
   setConnectionActive: vi.fn().mockResolvedValue(undefined),

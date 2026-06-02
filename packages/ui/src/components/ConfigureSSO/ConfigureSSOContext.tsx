@@ -2,7 +2,7 @@ import type { EmailAddressResource, EnterpriseConnectionResource } from '@clerk/
 import React, { type PropsWithChildren } from 'react';
 
 import type { WizardFacts } from './data/deriveFacts';
-import type { ConfigureSSOMutations } from './data/useConfigureSSOMutations';
+import type { EnterpriseConnectionMutations } from './hooks/useEnterpriseConnectionMutations';
 import type { ProviderType } from './types';
 
 /**
@@ -29,7 +29,7 @@ export interface ConfigureSSOData {
    * `useReverification`. Steps read these from context instead of wrapping
    * inline or prop-drilling raw mutation handles.
    */
-  mutations: ConfigureSSOMutations;
+  mutations: EnterpriseConnectionMutations;
   /**
    * Determines if the user's domain is already wired to an enterprise connection that
    * doesn't belong to the org they're currently configuring
@@ -72,7 +72,7 @@ interface ConfigureSSOProviderProps {
    * `useConfigureSSOData`. Replaces the three raw mutation handles the provider
    * used to take individually.
    */
-  mutations: ConfigureSSOMutations;
+  mutations: EnterpriseConnectionMutations;
   /**
    * The user's primary email address, fetched once upstream by
    * `useConfigureSSOData`.

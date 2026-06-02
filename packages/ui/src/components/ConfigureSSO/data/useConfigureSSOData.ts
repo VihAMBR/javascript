@@ -7,8 +7,11 @@ import type {
   UserResource,
 } from '@clerk/shared/types';
 
+import {
+  type EnterpriseConnectionMutations,
+  useEnterpriseConnectionMutations,
+} from '../hooks/useEnterpriseConnectionMutations';
 import { deriveFacts, type WizardFacts } from './deriveFacts';
-import { type ConfigureSSOMutations, useConfigureSSOMutations } from './useConfigureSSOMutations';
 import { type TestRunsController, useTestRunsController } from './useTestRunsController';
 
 export interface ConfigureSSOData {
@@ -39,7 +42,7 @@ export interface ConfigureSSOData {
    * `useReverification`. Bundled into one object so the provider takes a single
    * prop instead of three raw mutation handles.
    */
-  mutations: ConfigureSSOMutations;
+  mutations: EnterpriseConnectionMutations;
   /**
    * The user's primary email address, used to derive the connection name on
    * create. Threaded through so the submit runner and steps don't each call
@@ -59,7 +62,7 @@ export interface ConfigureSSOData {
  * Loading is surfaced as a single `isLoading` flag so the caller can gate the
  * skeleton one level above the provider; the provider never sees a loading
  * state. Connection mutations are bundled into a single reverification-wrapped
- * `mutations` object via {@link useConfigureSSOMutations}.
+ * `mutations` object via {@link useEnterpriseConnectionMutations}.
  */
 export const useConfigureSSOData = (): ConfigureSSOData => {
   const {
@@ -91,7 +94,7 @@ export const useConfigureSSOData = (): ConfigureSSOData => {
     organization,
   });
 
-  const mutations = useConfigureSSOMutations({
+  const mutations = useEnterpriseConnectionMutations({
     user,
     session,
     createEnterpriseConnection,

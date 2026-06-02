@@ -3,7 +3,7 @@ import type { ClerkAPIError, ClerkRuntimeError, EmailAddressResource } from '@cl
 import type { LocalizationKey } from '@/customizables';
 
 import type { WizardFacts } from '../data/deriveFacts';
-import type { ConfigureSSOMutations } from '../data/useConfigureSSOMutations';
+import type { EnterpriseConnectionMutations } from '../hooks/useEnterpriseConnectionMutations';
 import type { ProviderType, WizardStepId } from '../types';
 
 /**
@@ -34,7 +34,7 @@ export interface SubmitCtx {
   /**
    * The reverification-wrapped connection mutations.
    */
-  mutations: ConfigureSSOMutations;
+  mutations: EnterpriseConnectionMutations;
   /**
    * Imperative navigation handle, injected by the driver.
    */
