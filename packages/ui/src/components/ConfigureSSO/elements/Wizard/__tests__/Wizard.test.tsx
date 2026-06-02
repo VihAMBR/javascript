@@ -224,8 +224,8 @@ const NestedInner = (): JSX.Element => {
   );
 };
 
-const Nested = ({ onComplete }: { onComplete?: () => void }): JSX.Element => (
-  <Wizard onComplete={onComplete}>
+const Nested = (): JSX.Element => (
+  <Wizard>
     <NestedInner />
     <Wizard.Step id='i1'>
       <div>i1</div>
@@ -236,16 +236,11 @@ const Nested = ({ onComplete }: { onComplete?: () => void }): JSX.Element => (
   </Wizard>
 );
 
-const NestedBridge = (): JSX.Element => {
-  const { goNext } = useWizard();
-  return <Nested onComplete={goNext} />;
-};
-
 const ParentWithNested = (): JSX.Element => (
   <Wizard>
     <Probe />
     <Wizard.Step id='outer-1'>
-      <NestedBridge />
+      <Nested />
     </Wizard.Step>
     <Wizard.Step id='outer-2'>
       <div>outer-2</div>
@@ -258,13 +253,14 @@ describe('Wizard — nested sub-flows', () => {
     render(<ParentWithNested />);
 
     // Parent derives only its own two steps — the nested wizard's steps are
-    // isolated behind the Bridge component boundary.
+    // isolated behind the component boundary.
     expect(text('active')).toBe('outer-1,outer-2');
     expect(text('current')).toBe('outer-1');
     expect(screen.getByTestId('inner-current').textContent).toBe('i1');
 
-    // Advance the inner wizard to its last step, then once more → bubbles to the
-    // parent's goNext via onComplete.
+    // Advance the inner wizard to its last step, then once more → the terminal
+    // goNext bubbles to the parent's goNext automatically (the nested wizard
+    // reads the parent from context; no onComplete callback).
     click('inner-next');
     expect(screen.getByTestId('inner-current').textContent).toBe('i2');
     click('inner-next');

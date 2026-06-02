@@ -102,17 +102,37 @@ describe('useWizardMachine', () => {
     expect(result.current.current).toBe('select-provider');
   });
 
-  it('invokes onComplete when goNext has nowhere to advance', () => {
-    let completed = 0;
-    const { result } = renderMachine(
-      { domainVerified: true, configured: true, tested: true, hasConnection: true },
-      { onComplete: () => (completed += 1), initialStepId: 'confirmation' },
+  it('bubbles a terminal goNext to the parent wizard', () => {
+    let parentAdvanced = 0;
+    const parentWizard = { goNext: () => (parentAdvanced += 1) } as unknown as Parameters<
+      typeof useWizardMachine
+    >[0]['parentWizard'];
+    const { result } = renderHook(() =>
+      useWizardMachine({
+        config: config({ domainVerified: true, configured: true, tested: true, hasConnection: true }),
+        parentWizard,
+        initialStepId: 'confirmation',
+      }),
     );
     expect(result.current.current).toBe('confirmation');
 
     act(() => result.current.goNext());
 
-    expect(completed).toBe(1);
+    // Nowhere to advance inside this wizard → falls through to the parent.
+    expect(parentAdvanced).toBe(1);
+    expect(result.current.current).toBe('confirmation');
+  });
+
+  it('treats a terminal goNext as a no-op when there is no parent', () => {
+    const { result } = renderMachine(
+      { domainVerified: true, configured: true, tested: true, hasConnection: true },
+      { initialStepId: 'confirmation' },
+    );
+    expect(result.current.current).toBe('confirmation');
+
+    act(() => result.current.goNext());
+
+    // Top-level wizard, no parent to bubble to → stays put, no throw.
     expect(result.current.current).toBe('confirmation');
   });
 

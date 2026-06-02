@@ -29,7 +29,7 @@ describe('SAML provider sub-flow — synchronous step derivation', () => {
 
     render(
       <CardStateProvider>
-        <SamlGoogleConfigureSteps onComplete={vi.fn()} />
+        <SamlGoogleConfigureSteps />
       </CardStateProvider>,
       { wrapper },
     );

@@ -22,16 +22,6 @@ interface RootProps {
    * Where `reset()` lands, force-enabled (defaults to the first declared step).
    */
   resetStepId?: string;
-  /**
-   * Terminal completion hook for the wizard's forward boundary. When the last
-   * step's `goNext` has nowhere to advance, `onComplete` is invoked instead of
-   * falling through to a parent wizard. Used by nested ConfigureSSO sub-flows
-   * to bubble their inner terminal step into the top-level wizard.
-   *
-   * NOTE: this is a transitional escape hatch; once nested flows rely purely on
-   * the parent-wizard fall-through it can be removed.
-   */
-  onComplete?: () => void;
 }
 
 const EMPTY_GUARDS: WizardGuards = {};
@@ -85,7 +75,7 @@ const deriveDescriptors = (children: React.ReactNode): WizardStepDescriptor[] =>
   return descriptors;
 };
 
-const Root = ({ children, guards, initialStepId, resetStepId, onComplete }: RootProps): JSX.Element => {
+const Root = ({ children, guards, initialStepId, resetStepId }: RootProps): JSX.Element => {
   const parentWizard = React.useContext(WizardContext);
 
   // Synchronous, render-time derivation of the step graph from JSX children.
@@ -98,7 +88,7 @@ const Root = ({ children, guards, initialStepId, resetStepId, onComplete }: Root
     [descriptors, guards, resetStepId],
   );
 
-  const value = useWizardMachine({ config, parentWizard, onComplete, initialStepId });
+  const value = useWizardMachine({ config, parentWizard, initialStepId });
 
   return <WizardContext.Provider value={value}>{children}</WizardContext.Provider>;
 };
@@ -133,8 +123,8 @@ Step.displayName = 'Wizard.Step';
  * satisfied step, gate out a step) is expressed declaratively via the named
  * `guards` record + the step's `guard` / `enabled` props — never by
  * adding/removing children. Inner sub-flows nest another `<Wizard>` inside a
- * step body; their forward boundary falls through to the parent wizard (or an
- * injected `onComplete`).
+ * step body; their forward boundary falls through to the parent wizard — a
+ * nested terminal `goNext` advances the parent automatically.
  */
 export const Wizard = Object.assign(Root, {
   Step,

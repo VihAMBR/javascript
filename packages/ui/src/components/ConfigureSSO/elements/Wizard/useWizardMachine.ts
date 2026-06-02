@@ -14,13 +14,12 @@ import type { WizardActiveStep, WizardContextValue } from './types';
 /**
  * Inputs the host wizard wires the machine to. The `config` carries the step
  * descriptors (derived synchronously from `<Wizard.Step>` children) + the
- * named-guards record from `<Wizard guards>`. `parentWizard`, `onComplete`, and
- * `initialStepId` support nested sub-flows and resume-from-state.
+ * named-guards record from `<Wizard guards>`. `parentWizard` and `initialStepId`
+ * support nested sub-flows and resume-from-state.
  */
 interface UseWizardMachineArgs {
   config: WizardConfig;
   parentWizard: WizardContextValue | null;
-  onComplete?: () => void;
   /**
    * Mount on this step instead of the guard-derived initial step. Used by
    * linear nested flows that resume from an externally-decided position.
@@ -36,6 +35,14 @@ interface UseWizardMachineArgs {
  * `WizardState` and feeds the reducer the CURRENT config (descriptors + guards)
  * at dispatch time.
  *
+ * ## Forward boundary: parent fall-through
+ *
+ * When a nested wizard's `goNext` lands on a step with nowhere to advance, the
+ * event bubbles to the parent wizard's `goNext` (read from `parentWizard` in
+ * context). This is how a nested sub-flow's terminal step advances the
+ * top-level wizard — no bespoke completion callback. A top-level wizard (no
+ * parent) treats a terminal `goNext` as a no-op.
+ *
  * ## Why a ref instead of a `useEffect`
  *
  * The reducer needs the latest descriptors/guards whenever an event is
@@ -47,14 +54,9 @@ interface UseWizardMachineArgs {
  * This keeps `dispatch` (and the whole nav surface) stable across renders.
  *
  * Nothing about ConfigureSSO leaks in: the hook only knows descriptors, named
- * guards, a parent wizard, and an optional completion hook.
+ * guards, and a parent wizard.
  */
-export const useWizardMachine = ({
-  config,
-  parentWizard,
-  onComplete,
-  initialStepId,
-}: UseWizardMachineArgs): WizardContextValue => {
+export const useWizardMachine = ({ config, parentWizard, initialStepId }: UseWizardMachineArgs): WizardContextValue => {
   const isNested = parentWizard !== null;
 
   // Seed lazily so the wizard mounts on the right step in a single render pass:
@@ -71,24 +73,19 @@ export const useWizardMachine = ({
   configRef.current = config;
 
   // A stable dispatch that reduces against live config and falls through to the
-  // parent wizard / onComplete when a forward step has nowhere to go. We read
-  // the parent + onComplete from refs so dispatch identity stays stable.
+  // parent wizard when a forward step has nowhere to go. We read the parent from
+  // a ref so dispatch identity stays stable.
   const parentRef = React.useRef(parentWizard);
   parentRef.current = parentWizard;
-  const onCompleteRef = React.useRef(onComplete);
-  onCompleteRef.current = onComplete;
 
   const dispatch = React.useCallback((event: WizardEvent) => {
     setState(prev => {
       const next = reduce(prev, event, configRef.current);
       // Forward fall-through: NEXT produced no transition (already on the last
-      // step). Complete into the host (onComplete) or bubble to a parent wizard.
+      // step). Bubble to the parent wizard so a nested sub-flow's terminal step
+      // advances the top-level wizard. No parent → terminal NEXT is a no-op.
       if (event.type === 'NEXT' && next === prev) {
-        if (onCompleteRef.current) {
-          onCompleteRef.current();
-        } else {
-          parentRef.current?.goNext();
-        }
+        parentRef.current?.goNext();
       }
       return next;
     });

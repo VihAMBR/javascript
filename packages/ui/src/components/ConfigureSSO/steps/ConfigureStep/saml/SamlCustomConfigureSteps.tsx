@@ -25,7 +25,6 @@ import { useConfigureSSO } from '../../../ConfigureSSOContext';
 import { Step } from '../../../elements/Step';
 import { useWizard, Wizard } from '../../../elements/Wizard';
 import { InnerStepCounter } from '../../../elements/Wizard/InnerStepCounter';
-import type { ProviderConfigureStepsProps } from '../index';
 import {
   applySamlSubmitError,
   buildSamlConfigurationPayload,
@@ -37,9 +36,9 @@ import {
   type IdpConfigurationMode,
 } from './shared/IdentityProviderConfigurationModes';
 
-export const SamlCustomConfigureSteps = ({ onComplete }: ProviderConfigureStepsProps): JSX.Element => {
+export const SamlCustomConfigureSteps = (): JSX.Element => {
   return (
-    <Wizard onComplete={onComplete}>
+    <Wizard>
       <Wizard.Step id='create-app'>
         <Step.Header
           title={localizationKeys('configureSSO.configureStep.samlCustom.mainHeaderTitle')}

@@ -154,8 +154,9 @@ export interface WizardContextValue {
   isLastStep: boolean;
   /**
    * Navigate forward. Walks to the next enabled, non-satisfied step. On the
-   * last step, invokes the wizard's `onComplete` (if any) or falls through to
-   * the parent wizard's `goNext`.
+   * last step, falls through to the parent wizard's `goNext` (so a nested
+   * sub-flow's terminal step advances the parent); a no-op when there is no
+   * parent.
    */
   goNext: () => void;
   /**

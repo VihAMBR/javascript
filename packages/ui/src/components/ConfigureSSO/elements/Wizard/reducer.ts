@@ -127,7 +127,7 @@ export const reduce = (state: WizardState, event: WizardEvent, config: WizardCon
         }
       }
       // Nothing non-satisfied ahead — stay put (the host falls through to a
-      // parent wizard / onComplete on referential equality).
+      // parent wizard on referential equality).
       return state;
     }
 

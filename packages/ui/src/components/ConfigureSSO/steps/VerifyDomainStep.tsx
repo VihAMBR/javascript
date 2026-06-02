@@ -29,9 +29,10 @@ export const VerifyDomainStep = (): JSX.Element => {
   const { enterpriseConnection, facts } = useConfigureSSO();
   const { t } = useLocalizations();
   // The top-level wizard advances when this step completes. The inner
-  // provide-email → verify-email flow keeps its own nested <Wizard>; only its
-  // terminal step bubbles into the top-level wizard via the `onComplete`
-  // injected below (kept for now; a later sub-item drops it for fall-through).
+  // provide-email → verify-email flow keeps its own nested <Wizard>; its
+  // terminal step calls `goNext`, which the primitive bubbles to this top-level
+  // wizard (the nested wizard's parent in context). The already-verified branch
+  // below advances the top-level wizard directly via `completeStep`.
   const { goNext: completeStep } = useWizard();
 
   const emailToVerify =
@@ -133,10 +134,7 @@ export const VerifyDomainStep = (): JSX.Element => {
         elementDescriptor={descriptors.configureSSOStep}
         elementId={descriptors.configureSSOStep.setId('verify-domain')}
       >
-        <Wizard
-          initialStepId={initialInnerStepIdRef.current}
-          onComplete={completeStep}
-        >
+        <Wizard initialStepId={initialInnerStepIdRef.current}>
           <Step.Header
             title={t(localizationKeys('configureSSO.verifyEmailDomainStep.title'))}
             description={t(localizationKeys('configureSSO.verifyEmailDomainStep.subtitle'))}
