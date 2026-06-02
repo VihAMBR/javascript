@@ -11,8 +11,11 @@ import {
   type EnterpriseConnectionMutations,
   useEnterpriseConnectionMutations,
 } from '../hooks/useEnterpriseConnectionMutations';
+import {
+  type EnterpriseConnectionTestRuns,
+  useEnterpriseConnectionTestRuns,
+} from '../hooks/useEnterpriseConnectionTestRuns';
 import { deriveFacts, type WizardFacts } from './deriveFacts';
-import { type TestRunsController, useTestRunsController } from './useTestRunsController';
 
 export interface ConfigureSSOData {
   /**
@@ -36,7 +39,7 @@ export interface ConfigureSSOData {
    * Re-runs the successful-test-run probe so derived facts (e.g.
    * `facts.hasSuccessfulTestRun`) pick up a run that just completed.
    */
-  refreshTestRuns: TestRunsController['refresh'];
+  refreshTestRuns: EnterpriseConnectionTestRuns['refresh'];
   /**
    * Every connection-domain mutation the wizard performs, pre-wrapped in
    * `useReverification`. Bundled into one object so the provider takes a single
@@ -78,9 +81,9 @@ export const useConfigureSSOData = (): ConfigureSSOData => {
 
   const {
     hasSuccessfulTestRun,
-    isLoadingInitial: isLoadingTestRuns,
+    isLoading: isLoadingTestRuns,
     refresh: refreshTestRuns,
-  } = useTestRunsController(enterpriseConnection);
+  } = useEnterpriseConnectionTestRuns(enterpriseConnection);
 
   const { user } = useUser();
   const { session } = useSession();
