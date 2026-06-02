@@ -1,185 +1,117 @@
 import React from 'react';
 
-import type { WizardActiveStep, WizardContextValue, WizardStepProps } from './types';
+import type { WizardConfig } from './reducer';
+import type { WizardGuards, WizardStepDescriptor, WizardStepProps } from './types';
+import { useWizardMachine } from './useWizardMachine';
 import { useWizard, WizardContext } from './WizardContext';
 
 interface RootProps {
   children: React.ReactNode;
   /**
-   * Initial active step id. When provided, the wizard mounts with this
-   * step active. When omitted, the first registered step becomes the
-   * default — useful when steps are statically known and order is the
-   * source of truth, or when the host derives the initial step from
-   * external state (e.g., a server-state hook) and passes it down.
+   * Named guards the step graph references by name (`<Wizard.Step guard>`,
+   * `enabled`, `terminal`). Domain-agnostic to the engine — it only evaluates
+   * the booleans. Omit for linear flows with no conditional traversal.
+   */
+  guards?: WizardGuards;
+  /**
+   * Mount on this step instead of the guard-derived initial step. Used by
+   * linear nested flows that resume from an externally-decided position.
    */
   initialStepId?: string;
   /**
-   * Terminal completion hook for the wizard's forward boundary. When the
-   * last step's `goNext` would otherwise fall through to a parent wizard
-   * (or have nowhere to go because there is no parent), `onComplete` is
-   * invoked instead. This is how a nested-delegating ConfigureSSO step
-   * (verify-domain, configure) advances the TOP-LEVEL state machine from
-   * its inner flow's terminal step: the host passes
-   * `onComplete={() => dispatch({ type: 'NEXT' })}` and the inner
-   * `goNext` bubbles into the machine rather than a parent wizard.
+   * Where `reset()` lands, force-enabled (defaults to the first declared step).
+   */
+  resetStepId?: string;
+  /**
+   * Terminal completion hook for the wizard's forward boundary. When the last
+   * step's `goNext` has nowhere to advance, `onComplete` is invoked instead of
+   * falling through to a parent wizard. Used by nested ConfigureSSO sub-flows
+   * to bubble their inner terminal step into the top-level wizard.
    *
-   * Takes precedence over the parent-wizard fall-through so a nested wizard
-   * can opt into machine completion even while a parent context exists.
+   * NOTE: this is a transitional escape hatch; once nested flows rely purely on
+   * the parent-wizard fall-through it can be removed.
    */
   onComplete?: () => void;
 }
 
-const Root = ({ children, initialStepId, onComplete }: RootProps): JSX.Element => {
-  const parentWizard = React.useContext(WizardContext);
-  const isNested = parentWizard !== null;
+const EMPTY_GUARDS: WizardGuards = {};
 
-  return (
-    <RootInner
-      parentWizard={parentWizard}
-      isNested={isNested}
-      initialStepId={initialStepId}
-      onComplete={onComplete}
-    >
-      {children}
-    </RootInner>
-  );
+/**
+ * Walk the `<Wizard.Step>` descendants and derive their descriptors
+ * synchronously from props. This runs during render, so the step graph is known
+ * before the active step is ever resolved — there is no effect-timed
+ * registration window (the chicken-and-egg bug Alex Carpenter flagged).
+ *
+ * Traversal descends through intermediate JSX (fragments, layout/host elements
+ * like `Step.Body`) so steps grouped under a wrapper are still found. It stops
+ * at two boundaries:
+ *  - a nested `<Wizard>` (its steps belong to *that* wizard, not this one), and
+ *  - a component element (e.g. `<SamlOktaConfigureSteps/>`) whose render output
+ *    isn't available without invoking it — such a component must host its OWN
+ *    `<Wizard>` so its steps are statically derivable at that boundary.
+ *
+ * Constraint (per the design): a wizard's `<Wizard.Step>` set must be
+ * statically analyzable from JSX — it cannot depend on a fetch or live behind
+ * an un-rendered component boundary.
+ */
+const deriveDescriptors = (children: React.ReactNode): WizardStepDescriptor[] => {
+  const descriptors: WizardStepDescriptor[] = [];
+
+  const visit = (nodes: React.ReactNode): void => {
+    React.Children.forEach(nodes, child => {
+      if (!React.isValidElement(child)) {
+        return;
+      }
+      if (child.type === Step) {
+        const { id, label, guard, enabled, terminal, hidden } = child.props as WizardStepProps;
+        descriptors.push({ id, label, guard, enabled, terminal, hidden });
+        return;
+      }
+      // Don't descend into a nested wizard — its steps are its own.
+      if (child.type === Root) {
+        return;
+      }
+      // Descend through fragments and intermediate host/styled elements
+      // (e.g. Step.Body) so grouped steps are still found. Component elements
+      // expose no children to walk; they must host their own <Wizard>.
+      const grandchildren = (child.props as { children?: React.ReactNode }).children;
+      if (grandchildren != null) {
+        visit(grandchildren);
+      }
+    });
+  };
+
+  visit(children);
+  return descriptors;
 };
 
-interface RootInnerProps {
-  parentWizard: WizardContextValue | null;
-  isNested: boolean;
-  initialStepId?: string;
-  onComplete?: () => void;
-  children: React.ReactNode;
-}
+const Root = ({ children, guards, initialStepId, resetStepId, onComplete }: RootProps): JSX.Element => {
+  const parentWizard = React.useContext(WizardContext);
 
-const RootInner = ({ parentWizard, isNested, initialStepId, onComplete, children }: RootInnerProps): JSX.Element => {
-  // Stable registry of mounted Steps. Insertion order = JSX order =
-  // display order
-  const [activeSteps, setActiveSteps] = React.useState<WizardActiveStep[]>([]);
-  // Active step id. Defaults to the first registered step's id when
-  // `initialStepId` is omitted; otherwise mounts with the explicit id.
-  const [currentStepId, setCurrentStepId] = React.useState<string | undefined>(initialStepId);
+  // Synchronous, render-time derivation of the step graph from JSX children.
+  const descriptors = React.useMemo(() => deriveDescriptors(children), [children]);
 
-  const registerStep = React.useCallback((step: WizardActiveStep) => {
-    setActiveSteps(prev => {
-      const existingIndex = prev.findIndex(s => s.id === step.id);
-      if (existingIndex >= 0) {
-        const existing = prev[existingIndex];
-        if (existing.label === step.label && existing.isCompleted === step.isCompleted) {
-          return prev;
-        }
-        // Update descriptor in place to preserve declaration order
-        const next = prev.slice();
-        next[existingIndex] = step;
-        return next;
-      }
-      return [...prev, step];
-    });
-    // First registered step becomes the default active step
-    setCurrentStepId(prev => prev ?? step.id);
-  }, []);
-
-  const unregisterStep = React.useCallback((id: string) => {
-    setActiveSteps(prev => (prev.some(s => s.id === id) ? prev.filter(s => s.id !== id) : prev));
-    setCurrentStepId(prev => (prev === id ? undefined : prev));
-  }, []);
-
-  const currentStep = React.useMemo(() => activeSteps.find(s => s.id === currentStepId), [activeSteps, currentStepId]);
-
-  const currentIndex = React.useMemo(
-    () => (currentStep ? activeSteps.findIndex(s => s.id === currentStep.id) : -1),
-    [activeSteps, currentStep],
+  // The config the pure reducer reads. Memoized on the derived graph + guards so
+  // the machine's render-time ref always mirrors the latest inputs.
+  const config = React.useMemo<WizardConfig>(
+    () => ({ descriptors, guards: guards ?? EMPTY_GUARDS, resetStepId }),
+    [descriptors, guards, resetStepId],
   );
 
-  const goNext = React.useCallback(() => {
-    if (currentIndex < 0) {
-      return;
-    }
-    const next = activeSteps[currentIndex + 1];
-    if (next) {
-      setCurrentStepId(next.id);
-      return;
-    }
-    // Inner-last-step: complete into the host's state machine if it provided a
-    // terminal hook, otherwise bubble to a parent wizard (legacy fall-through).
-    if (onComplete) {
-      onComplete();
-      return;
-    }
-    return parentWizard?.goNext();
-  }, [activeSteps, currentIndex, parentWizard, onComplete]);
-
-  const goPrev = React.useCallback(() => {
-    if (currentIndex < 0) {
-      return;
-    }
-    const prev = activeSteps[currentIndex - 1];
-    if (prev) {
-      setCurrentStepId(prev.id);
-      return;
-    }
-    return parentWizard?.goPrev();
-  }, [activeSteps, currentIndex, parentWizard]);
-
-  const goToStep = React.useCallback(
-    (id: string) => {
-      if (activeSteps.some(s => s.id === id)) {
-        setCurrentStepId(id);
-      }
-    },
-    [activeSteps],
-  );
-
-  const value = React.useMemo<WizardContextValue>(
-    () => ({
-      activeSteps,
-      currentStep,
-      currentIndex,
-      totalSteps: activeSteps.length,
-      isNested,
-      isFirstStep: currentIndex <= 0 && (!parentWizard || parentWizard.isFirstStep),
-      isLastStep: currentIndex === activeSteps.length - 1 && (!parentWizard || parentWizard.isLastStep),
-      goNext,
-      goPrev,
-      goToStep,
-      registerStep,
-      unregisterStep,
-    }),
-    [
-      activeSteps,
-      currentStep,
-      currentIndex,
-      isNested,
-      parentWizard,
-      goNext,
-      goPrev,
-      goToStep,
-      registerStep,
-      unregisterStep,
-    ],
-  );
+  const value = useWizardMachine({ config, parentWizard, onComplete, initialStepId });
 
   return <WizardContext.Provider value={value}>{children}</WizardContext.Provider>;
 };
 
-const Step = ({ id, label, isCompleted, children }: WizardStepProps): JSX.Element | null => {
-  const { registerStep, unregisterStep, currentStep } = useWizard();
-
-  // Update the descriptor on every prop change. Uses `useLayoutEffect`
-  // so registration commits before paint — keeps the first-frame
-  // flicker imperceptible
-  React.useLayoutEffect(() => {
-    registerStep({ id, label, isCompleted });
-  }, [id, label, isCompleted, registerStep]);
-
-  // Separate unmount-only cleanup so descriptor updates above don't
-  // transiently remove the step from the registry
-  React.useLayoutEffect(() => {
-    return () => unregisterStep(id);
-  }, [id, unregisterStep]);
-
-  if (currentStep?.id !== id) {
+/**
+ * One navigable position in the parent `<Wizard>`. Renders its children only
+ * when it is the active step. Descriptor props (`id`/`guard`/`enabled`/
+ * `terminal`/`hidden`/`label`) are read synchronously by the parent during
+ * derivation — the Step itself does no registration.
+ */
+const Step = ({ id, children }: WizardStepProps): JSX.Element | null => {
+  const { current } = useWizard();
+  if (current !== id) {
     return null;
   }
   return <>{children}</>;
@@ -187,27 +119,22 @@ const Step = ({ id, label, isCompleted, children }: WizardStepProps): JSX.Elemen
 Step.displayName = 'Wizard.Step';
 
 /**
- * Declarative wizard primitive — UI-less, state-driven.
+ * Generic, declarative wizard primitive — UI-less, state-driven.
  *
- * Steps are written as JSX children: render a `<Wizard.Step>` for
- * each step and toggle visibility with regular conditional
- * expressions (`{cond && <Step>...</Step>}`).
+ * Steps are written as JSX children: render a `<Wizard.Step id …>` for each
+ * step. The step graph is derived synchronously from those children at render
+ * (id / guard / enabled / terminal / hidden / label from props), then fed to a
+ * domain-agnostic state machine in the same render pass. There is no
+ * effect-timed registration and no inconsistency window.
  *
- * Steps register themselves with the parent wizard on mount via
- * effect, so the wizard's `activeSteps` list always reflects exactly
- * what's currently rendered. Inner sub-steps are declared by nesting
- * another `<Wizard>` inside a step's body.
- *
- * The Wizard root renders `{children}` directly — no chrome, no
- * routing, no layout wrapper. Header, Footer, and any step indicator
- * are provided by the host layout via `useWizard()`. Each step owns
- * its own footer via `<Step.Footer>`, which reads the nearest wizard
- * via `useWizard()` so nested-wizard fall-through works automatically.
- *
- * When mounted without `initialStepId`, the wizard defaults to the
- * first registered step. When `initialStepId` is provided, the wizard
- * starts on that step instead — useful for resuming a flow from
- * server-derived state.
+ * The machine is hidden: consumers read navigation via `useWizard()` only
+ * (`goNext` / `goPrev` / `goToStep` / `reset` + the derived `current` /
+ * `activeSteps` / `isFirstStep` / `isLastStep`). Conditional flow (skip a
+ * satisfied step, gate out a step) is expressed declaratively via the named
+ * `guards` record + the step's `guard` / `enabled` props — never by
+ * adding/removing children. Inner sub-flows nest another `<Wizard>` inside a
+ * step body; their forward boundary falls through to the parent wizard (or an
+ * injected `onComplete`).
  */
 export const Wizard = Object.assign(Root, {
   Step,
