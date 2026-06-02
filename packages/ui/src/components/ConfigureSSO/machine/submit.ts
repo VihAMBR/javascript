@@ -2,7 +2,7 @@ import type { ClerkAPIError, ClerkRuntimeError, EmailAddressResource } from '@cl
 
 import type { LocalizationKey } from '@/customizables';
 
-import type { WizardFacts } from '../data/deriveFacts';
+import type { WizardFacts } from '../ConfigureSSOContext';
 import type { EnterpriseConnectionMutations } from '../hooks/useEnterpriseConnectionMutations';
 import type { ProviderType, WizardStepId } from '../types';
 

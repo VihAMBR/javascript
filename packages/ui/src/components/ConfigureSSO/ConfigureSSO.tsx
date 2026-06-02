@@ -10,13 +10,16 @@ import { ProfileCard } from '@/elements/ProfileCard';
 import { ExclamationTriangle } from '@/icons';
 import { Route, Switch } from '@/router';
 
-import { ConfigureSSOProvider } from './ConfigureSSOContext';
+import { ConfigureSSOProvider, type WizardFacts } from './ConfigureSSOContext';
 import { ConfigureSSONavbar } from './ConfigureSSONavbar';
 import { ConfigureSSOSkeleton } from './ConfigureSSOSkeleton';
 import { ConfigureSSOSteps } from './ConfigureSSOSteps';
-import { useConfigureSSOData } from './data/useConfigureSSOData';
 import { ProfileCardFooter, ProfileCardHeader } from './elements/ProfileCard';
 import { Step } from './elements/Step';
+import {
+  type OrganizationEnterpriseConnectionState,
+  useOrganizationEnterpriseConnection,
+} from './hooks/useOrganizationEnterpriseConnection';
 
 const ConfigureSSOInternal = () => {
   return (
@@ -44,9 +47,25 @@ const AuthenticatedContent = withCoreUserGuard(() => {
   );
 });
 
+/**
+ * Adapts the umbrella hook's named derived `state` into the {@link WizardFacts}
+ * shape the wizard context exposes. The hook deliberately returns named state
+ * rather than a facts bag; this is the one spot that re-bundles it for the
+ * existing context contract the steps + guards read.
+ */
+const toWizardFacts = (state: OrganizationEnterpriseConnectionState): WizardFacts => ({
+  hasConnection: state.hasConnection,
+  isPrimaryEmailVerified: state.isPrimaryEmailVerified,
+  isDomainTakenByOtherOrg: state.isDomainTakenByOtherOrg,
+  hasMinimumIdPConfig: state.hasMinimumConfiguration,
+  hasSuccessfulTestRun: state.hasSuccessfulTestRun,
+  isConnectionActive: state.isActive,
+  provider: state.provider,
+});
+
 export const ConfigureSSOContent = ({ contentRef }: { contentRef: React.RefObject<HTMLDivElement> }) => {
-  const { isLoading, enterpriseConnection, facts, refreshTestRuns, mutations, primaryEmailAddress } =
-    useConfigureSSOData();
+  const { isLoading, enterpriseConnection, state, refreshTestRuns, mutations, primaryEmailAddress } =
+    useOrganizationEnterpriseConnection();
 
   // Gate loading one level above the provider so the context never observes a
   // loading state.
@@ -57,7 +76,7 @@ export const ConfigureSSOContent = ({ contentRef }: { contentRef: React.RefObjec
   return (
     <ConfigureSSOProtect>
       <ConfigureSSOProvider
-        facts={facts}
+        facts={toWizardFacts(state)}
         refreshTestRuns={refreshTestRuns}
         enterpriseConnection={enterpriseConnection}
         contentRef={contentRef}

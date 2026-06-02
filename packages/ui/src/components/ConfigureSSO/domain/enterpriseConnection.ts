@@ -51,3 +51,16 @@ export const isOwnedByOtherOrganization = (
   connection: EnterpriseConnectionResource | undefined | null,
   organizationId: string | null | undefined,
 ): boolean => Boolean(connection && connection.organizationId !== (organizationId ?? null));
+
+/**
+ * Whether the user's domain is already taken by another org's connection.
+ *
+ * Only meaningful once the email backing the domain is verified — an unverified
+ * email can never have its domain "taken", so the verified flag gates the
+ * ownership check. A pure function of its inputs.
+ */
+export const isDomainTakenByOtherOrganization = (
+  connection: EnterpriseConnectionResource | undefined | null,
+  organizationId: string | null | undefined,
+  isEmailVerified: boolean,
+): boolean => isEmailVerified && isOwnedByOtherOrganization(connection, organizationId);

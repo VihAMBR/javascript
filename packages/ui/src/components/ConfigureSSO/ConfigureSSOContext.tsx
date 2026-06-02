@@ -1,9 +1,47 @@
 import type { EmailAddressResource, EnterpriseConnectionResource } from '@clerk/shared/types';
 import React, { type PropsWithChildren } from 'react';
 
-import type { WizardFacts } from './data/deriveFacts';
 import type { EnterpriseConnectionMutations } from './hooks/useEnterpriseConnectionMutations';
 import type { ProviderType } from './types';
+
+/**
+ * The derived booleans the wizard makes step-graph decisions from, computed
+ * once upstream by `useOrganizationEnterpriseConnection` and passed straight
+ * into the provider. Kept as the context's own contract (the wizard guards in
+ * `ConfigureSSOSteps` read these by name).
+ */
+export interface WizardFacts {
+  /**
+   * Whether an enterprise connection already exists for the user's domain.
+   */
+  hasConnection: boolean;
+  /**
+   * Whether the email address used to derive the connection is verified.
+   */
+  isPrimaryEmailVerified: boolean;
+  /**
+   * Whether the user's verified domain is already wired to a connection owned
+   * by a different org than the one currently being configured.
+   */
+  isDomainTakenByOtherOrg: boolean;
+  /**
+   * Whether the connection has the minimum IdP configuration required to move
+   * past the configure step (currently SAML IdP SSO URL + entity ID).
+   */
+  hasMinimumIdPConfig: boolean;
+  /**
+   * Whether the connection has at least one successful test run.
+   */
+  hasSuccessfulTestRun: boolean;
+  /**
+   * Whether the connection is active (enabled).
+   */
+  isConnectionActive: boolean;
+  /**
+   * The provider of the existing connection, if any.
+   */
+  provider: ProviderType | undefined;
+}
 
 /**
  * Shared form state for the ConfigureSSO wizard, persisted across steps
@@ -37,7 +75,7 @@ export interface ConfigureSSOData {
   isDomainTakenByOtherOrg: boolean;
   /**
    * The single set of derived booleans the wizard makes decisions from,
-   * computed once upstream by `useConfigureSSOData`. Steps read display gates
+   * computed once upstream by `useOrganizationEnterpriseConnection`. Steps read display gates
    * from here instead of re-deriving from `useUser`/`useSession`.
    */
   facts: WizardFacts;
@@ -48,7 +86,7 @@ export interface ConfigureSSOData {
   refreshTestRuns: () => Promise<unknown>;
   /**
    * The user's primary email address, fetched once upstream by
-   * `useConfigureSSOData`. Threaded through so the central submit runner (and
+   * `useOrganizationEnterpriseConnection`. Threaded through so the central submit runner (and
    * the steps) can derive the connection name without each calling `useUser`
    * itself.
    */
@@ -59,23 +97,23 @@ interface ConfigureSSOProviderProps {
   enterpriseConnection: EnterpriseConnectionResource | undefined;
   /**
    * Derived booleans the wizard makes decisions from, computed upstream by
-   * `useConfigureSSOData`. The provider never derives state itself.
+   * `useOrganizationEnterpriseConnection`. The provider never derives state itself.
    */
   facts: WizardFacts;
   /**
-   * Re-runs the successful-test-run probe owned by `useConfigureSSOData`.
+   * Re-runs the successful-test-run probe owned by `useOrganizationEnterpriseConnection`.
    */
   refreshTestRuns: () => Promise<unknown>;
   contentRef: React.RefObject<HTMLDivElement>;
   /**
    * The bundle of reverification-wrapped connection mutations, built upstream by
-   * `useConfigureSSOData`. Replaces the three raw mutation handles the provider
+   * `useOrganizationEnterpriseConnection`. Replaces the three raw mutation handles the provider
    * used to take individually.
    */
   mutations: EnterpriseConnectionMutations;
   /**
    * The user's primary email address, fetched once upstream by
-   * `useConfigureSSOData`.
+   * `useOrganizationEnterpriseConnection`.
    */
   primaryEmailAddress: EmailAddressResource | undefined;
 }

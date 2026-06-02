@@ -1,7 +1,13 @@
 import type { EnterpriseConnectionResource, SamlAccountConnectionResource } from '@clerk/shared/types';
 import { describe, expect, it } from 'vitest';
 
-import { getProvider, hasMinimumConfiguration, isActive, isOwnedByOtherOrganization } from '../enterpriseConnection';
+import {
+  getProvider,
+  hasMinimumConfiguration,
+  isActive,
+  isDomainTakenByOtherOrganization,
+  isOwnedByOtherOrganization,
+} from '../enterpriseConnection';
 
 const makeSamlConnection = (overrides: Partial<SamlAccountConnectionResource> = {}): SamlAccountConnectionResource =>
   ({
@@ -93,6 +99,28 @@ describe('enterpriseConnection domain predicates', () => {
     });
     it('connection with null org + an active org → true', () => {
       expect(isOwnedByOtherOrganization(makeConnection({ organizationId: null }), 'org_1')).toBe(true);
+    });
+  });
+
+  describe('isDomainTakenByOtherOrganization', () => {
+    it('verified email + connection owned by another org → taken', () => {
+      expect(isDomainTakenByOtherOrganization(makeConnection({ organizationId: 'org_other' }), 'org_1', true)).toBe(
+        true,
+      );
+    });
+    it('verified email + connection owned by the active org → not taken', () => {
+      expect(isDomainTakenByOtherOrganization(makeConnection({ organizationId: 'org_1' }), 'org_1', true)).toBe(false);
+    });
+    it('unverified email → never taken, even when owned by another org', () => {
+      expect(isDomainTakenByOtherOrganization(makeConnection({ organizationId: 'org_other' }), 'org_1', false)).toBe(
+        false,
+      );
+    });
+    it('verified email + no connection → not taken', () => {
+      expect(isDomainTakenByOtherOrganization(undefined, 'org_1', true)).toBe(false);
+    });
+    it('verified email + null org connection + no active org → not taken', () => {
+      expect(isDomainTakenByOtherOrganization(makeConnection({ organizationId: null }), null, true)).toBe(false);
     });
   });
 });

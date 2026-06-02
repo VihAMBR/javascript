@@ -1,7 +1,7 @@
 import type { EmailAddressResource } from '@clerk/shared/types';
 import { describe, expect, it, vi } from 'vitest';
 
-import type { WizardFacts } from '../../data/deriveFacts';
+import type { WizardFacts } from '../../ConfigureSSOContext';
 import type { EnterpriseConnectionMutations } from '../../hooks/useEnterpriseConnectionMutations';
 import type { WizardStepId } from '../../types';
 import type { SubmitCtx } from '../submit';

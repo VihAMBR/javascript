@@ -4,7 +4,6 @@ import { useConfigureSSO } from './ConfigureSSOContext';
 import { ConfigureSSOHeader } from './ConfigureSSOHeader';
 import type { WizardGuards } from './elements/Wizard';
 import { Wizard } from './elements/Wizard';
-import { configureFulfilled, testFulfilled, verifyDomainFulfilled } from './machine/guards';
 import { ConfigureStep, ConfirmationStep, SelectProviderStep, TestConfigurationStep, VerifyDomainStep } from './steps';
 
 /**
@@ -39,15 +38,17 @@ import { ConfigureStep, ConfirmationStep, SelectProviderStep, TestConfigurationS
 const ConfigureSSOStepsGraph = (): JSX.Element => {
   const { facts } = useConfigureSSO();
 
-  // Named guards the graph references by name. Closed over the latest derived
-  // facts; the engine only ever sees the resolved boolean. An active connection
-  // counts configure + test satisfied so a live connection short-circuits to
-  // confirmation (matching the legacy active → confirmation initial step).
+  // Named guards the graph references by name, sourced directly from the
+  // umbrella hook's derived state (via context). Each is a trivial boolean read
+  // — the wizard engine only ever sees the resolved value, never the meaning.
+  // An active connection counts configure + test satisfied so a live connection
+  // short-circuits to confirmation (matching the legacy active → confirmation
+  // initial step).
   const guards = React.useMemo<WizardGuards>(
     () => ({
-      domainVerified: () => verifyDomainFulfilled(facts),
-      configured: () => configureFulfilled(facts) || facts.isConnectionActive,
-      tested: () => testFulfilled(facts) || facts.isConnectionActive,
+      domainVerified: () => facts.isPrimaryEmailVerified && !facts.isDomainTakenByOtherOrg,
+      configured: () => facts.hasMinimumIdPConfig || facts.isConnectionActive,
+      tested: () => facts.hasSuccessfulTestRun || facts.isConnectionActive,
       noConnection: () => !facts.hasConnection,
       domainTaken: () => facts.isDomainTakenByOtherOrg,
     }),
