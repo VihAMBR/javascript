@@ -7,14 +7,16 @@ import { render, screen, waitFor } from '@/test/utils';
 import { CardStateProvider } from '@/ui/elements/contexts';
 
 // The Test step reads navigation through the generic wizard facade. `goPrev`
-// drives the Previous button; `isInitialStep` is the signal that tells the step
-// whether we landed here on the initial ConfigureSSO load (no refetch) or
-// navigated in later (refetch the table). The mock lets each test choose.
+// drives the Previous button and `goNext` the (gated) Continue button;
+// `isInitialStep` is the signal that tells the step whether we landed here on
+// the initial ConfigureSSO load (no refetch) or navigated in later (refetch the
+// table). The mock lets each test choose.
 const wizardState = vi.hoisted(() => ({ isInitialStep: true }));
 const goPrev = vi.fn();
+const goNext = vi.fn();
 
 vi.mock('../../elements/Wizard', () => ({
-  useWizard: () => ({ goPrev, isInitialStep: wizardState.isInitialStep }),
+  useWizard: () => ({ goPrev, goNext, isInitialStep: wizardState.isInitialStep }),
 }));
 
 // The single test-run source, owned upstream by
@@ -65,6 +67,7 @@ const aRow = (overrides: Partial<EnterpriseConnectionTestRunResource> = {}): Ent
 
 beforeEach(() => {
   goPrev.mockReset();
+  goNext.mockReset();
   createTestRun.mockClear();
   testRunsSource.setPage.mockReset();
   testRunsSource.refresh.mockReset();
@@ -136,5 +139,34 @@ describe('TestConfigurationStep', () => {
 
     // Prior rows stay on screen during the background refetch.
     expect(await screen.findByText('alice@clerk.com')).toBeInTheDocument();
+  });
+
+  it('advances on Continue once there is a successful test run', async () => {
+    // A success row flips `facts.hasSuccessfulTestRun` (derived in the mocked
+    // context from the rows), so the step-local Continue gate passes and the
+    // wizard advances.
+    testRunsSource.rows = [aRow({ id: 'run_1', status: 'success' })];
+    testRunsSource.totalCount = 1;
+    const { wrapper } = await createFixtures();
+    const { userEvent } = renderStep(wrapper);
+
+    await userEvent.click(screen.getByRole('button', { name: /Continue/i }));
+
+    expect(goNext).toHaveBeenCalledTimes(1);
+  });
+
+  it('surfaces an inline error and stays put when there is no successful test run', async () => {
+    // No success row → the gate fails. Continue stays enabled (matching legacy)
+    // so the user gets the validation message instead of a silently disabled
+    // button, and the wizard does not advance.
+    testRunsSource.rows = [aRow({ id: 'run_1', status: 'failed' })];
+    testRunsSource.totalCount = 1;
+    const { wrapper } = await createFixtures();
+    const { userEvent } = renderStep(wrapper);
+
+    await userEvent.click(screen.getByRole('button', { name: /Continue/i }));
+
+    expect(goNext).not.toHaveBeenCalled();
+    expect(await screen.findByText(/You need at least one successful test run/i)).toBeInTheDocument();
   });
 });

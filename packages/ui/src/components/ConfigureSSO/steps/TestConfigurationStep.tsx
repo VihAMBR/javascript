@@ -40,7 +40,6 @@ import { useConfigureSSO } from '../ConfigureSSOContext';
 import { Step } from '../elements/Step';
 import { useWizard } from '../elements/Wizard';
 import { TEST_RUNS_PAGE_SIZE } from '../hooks/useEnterpriseConnectionTestRuns';
-import type { SubmitResult } from '../machine/submit';
 import { TestRunHowToFixSection } from './TestRunHowToFixSection';
 
 const TEST_RESULTS_TABLE_COLUMN_COUNT = 3;
@@ -210,27 +209,23 @@ type ContinueTestSsoStepButtonProps = {
 
 const ContinueTestSsoStepButton = ({ hasSuccessfulTestRun }: ContinueTestSsoStepButtonProps): JSX.Element => {
   const { t } = useLocalizations();
+  const card = useCardState();
+  const { goNext } = useWizard();
 
   // The button stays enabled so a user without a successful run still gets the
   // inline validation message (matching legacy), rather than a silently
-  // disabled Continue. On success the runner advances with a plain NEXT;
-  // otherwise we surface the error and stay put.
-  const handleSubmit = (): SubmitResult => {
+  // disabled Continue. On success we advance; otherwise we surface the error
+  // and stay put.
+  const handleContinue = (): void => {
     if (hasSuccessfulTestRun) {
-      return { ok: true };
+      card.setError(undefined);
+      goNext();
+      return;
     }
-    return {
-      ok: false,
-      error: t(localizationKeys('configureSSO.testConfigurationStep.error__noSuccessfulTestRun')),
-    };
+    card.setError(t(localizationKeys('configureSSO.testConfigurationStep.error__noSuccessfulTestRun')));
   };
 
-  return (
-    <Step.Footer.Submit
-      onSubmit={handleSubmit}
-      canContinue
-    />
-  );
+  return <Step.Footer.Continue onClick={handleContinue} />;
 };
 
 type TestResultsTableProps = {

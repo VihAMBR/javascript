@@ -17,10 +17,11 @@ import {
 import { useCardState } from '@/elements/contexts';
 import { common, mqu } from '@/styledSystem';
 import { Alert } from '@/ui/elements/Alert';
+import { handleError } from '@/utils/errorHandler';
 
 import { useConfigureSSO } from '../ConfigureSSOContext';
 import { Step } from '../elements/Step';
-import { submitSelectProvider } from '../machine/submit';
+import { useWizard } from '../elements/Wizard';
 import type { ProviderType } from '../types';
 
 /**
@@ -60,19 +61,48 @@ const PROVIDER_GROUPS: ReadonlyArray<{
 ];
 
 export const SelectProviderStep = (): JSX.Element => {
-  const { provider, setProvider } = useConfigureSSO();
+  const {
+    provider,
+    setProvider,
+    primaryEmailAddress,
+    mutations: { createConnection },
+  } = useConfigureSSO();
+  const { goToStep } = useWizard();
 
   // Re-hydrate from context so users returning from another step don't have to
-  // re-click their provider. Pushing the selection straight into context on
-  // change keeps `ctx.provider` fresh for the central `submitSelectProvider`
-  // handler that the footer runs (it reads `provider` off context, not local
-  // state).
+  // re-click their provider.
   const [selected, setSelected] = React.useState<ProviderType | null>(provider ?? null);
   const card = useCardState();
 
   const handleSelect = (next: ProviderType) => {
     setSelected(next);
     setProvider(next);
+  };
+
+  // Under the new step order verify-domain runs first, so by the time the user
+  // reaches select-provider their domain is verified — the create is
+  // unconditional. The jump MUST be an explicit `goToStep('configure')`: a
+  // successful create flips `facts.hasConnection`, which disables
+  // select-provider (`enabled` = `!hasConnection`). Once disabled the machine
+  // can't be "at" it, so a plain `goNext` would no-op; `goToStep` bypasses the
+  // satisfied/disabled gating and lands on configure regardless.
+  const handleContinue = async (): Promise<void> => {
+    if (!selected) {
+      return;
+    }
+
+    setProvider(selected);
+    card.setError(undefined);
+    card.setLoading();
+
+    try {
+      await createConnection(selected, primaryEmailAddress);
+      goToStep('configure');
+    } catch (err) {
+      handleError(err as Error, [], card.setError);
+    } finally {
+      card.setIdle();
+    }
   };
 
   return (
@@ -146,9 +176,10 @@ export const SelectProviderStep = (): JSX.Element => {
         <Step.Footer>
           <Step.Footer.Previous isDisabled />
 
-          <Step.Footer.Submit
-            onSubmit={submitSelectProvider}
-            canContinue={Boolean(selected)}
+          <Step.Footer.Continue
+            onClick={handleContinue}
+            isLoading={card.isLoading}
+            isDisabled={!selected || card.isLoading}
           />
         </Step.Footer>
       </Step>

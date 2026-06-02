@@ -6,9 +6,10 @@ import { bindCreateFixtures } from '@/test/create-fixtures';
 import { render, screen, waitFor } from '@/test/utils';
 import { CardStateProvider } from '@/ui/elements/contexts';
 
-// Navigation goes through the generic wizard facade: the step renders
-// `Step.Footer.Submit`, whose runner calls `useWizard().goNext` / `goToStep`.
-// We assert on those nav calls.
+// Navigation goes through the generic wizard facade. The step owns a local
+// `handleContinue` that calls the create mutation then `useWizard().goToStep`
+// (the create disables select-provider, so the jump must be an explicit
+// goToStep, not a plain goNext). We assert on those nav calls.
 const goNext = vi.fn();
 const goToStep = vi.fn();
 
@@ -19,8 +20,9 @@ vi.mock('../../elements/Wizard', () => ({
 const createEnterpriseConnection = vi.fn();
 
 // `provider` is owned by context now and pushed there on radio change. The
-// central `submitSelectProvider` (run by the footer) reads it off context, so
-// the mock tracks it through `setProvider` to mirror the real provider.
+// step's `handleContinue` selects the local provider and creates the
+// connection; the mock tracks it through `setProvider` to mirror the real
+// provider.
 const contextState = vi.hoisted(() => ({
   provider: undefined as 'saml_okta' | 'saml_custom' | undefined,
   primaryEmailAddress: { emailAddress: 'test@clerk.com' } as { emailAddress: string } | undefined,
@@ -36,8 +38,8 @@ vi.mock('../../ConfigureSSOContext', () => ({
     enterpriseConnection: undefined,
     provider: contextState.provider,
     setProvider,
-    // The step (and the central submit runner) read the reverification-wrapped
-    // create mutation off the bundled `mutations` object.
+    // The step's local `handleContinue` reads the reverification-wrapped create
+    // mutation off the bundled `mutations` object.
     mutations: {
       createConnection: createEnterpriseConnection,
     },
