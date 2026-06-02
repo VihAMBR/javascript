@@ -10,16 +10,13 @@ import { ProfileCard } from '@/elements/ProfileCard';
 import { ExclamationTriangle } from '@/icons';
 import { Route, Switch } from '@/router';
 
-import { ConfigureSSOProvider, useConfigureSSO } from './ConfigureSSOContext';
-import { ConfigureSSOHeader } from './ConfigureSSOHeader';
+import { ConfigureSSOProvider } from './ConfigureSSOContext';
 import { ConfigureSSONavbar } from './ConfigureSSONavbar';
 import { ConfigureSSOSkeleton } from './ConfigureSSOSkeleton';
+import { ConfigureSSOSteps } from './ConfigureSSOSteps';
 import { useConfigureSSOData } from './data/useConfigureSSOData';
 import { ProfileCardFooter, ProfileCardHeader } from './elements/ProfileCard';
 import { Step } from './elements/Step';
-import { useMachine } from './elements/useMachine';
-import { WizardMachineProvider } from './elements/WizardMachineContext';
-import { STEP_BODIES } from './machine/stepBodies';
 
 const ConfigureSSOInternal = () => {
   return (
@@ -70,34 +67,6 @@ export const ConfigureSSOContent = ({ contentRef }: { contentRef: React.RefObjec
         <ConfigureSSOSteps />
       </ConfigureSSOProvider>
     </ConfigureSSOProtect>
-  );
-};
-
-/**
- * The wizard surface, driven by the pure state machine.
- *
- * `useMachine(facts)` owns where we are (`machine.current`) and how we got
- * there; the only view edge is `STEP_BODIES[machine.current]`, which mounts the
- * body for the active step. The machine is published via `WizardMachineProvider`
- * (a sibling to `ConfigureSSOProvider`, mounted at the same level — no inner
- * provider) so the header, footer, and steps read it.
- *
- * Steps no longer own routing: simple steps advance via `Step.Footer.Submit` ->
- * `useSubmitRunner` -> `dispatch`, and the nested-delegating steps
- * (verify-domain, configure) bubble their inner terminal step into the machine
- * through an injected `onComplete`.
- */
-const ConfigureSSOSteps = () => {
-  const { facts } = useConfigureSSO();
-  const machine = useMachine(facts);
-
-  const Body = STEP_BODIES[machine.current];
-
-  return (
-    <WizardMachineProvider machine={machine}>
-      <ConfigureSSOHeader />
-      <Body />
-    </WizardMachineProvider>
   );
 };
 

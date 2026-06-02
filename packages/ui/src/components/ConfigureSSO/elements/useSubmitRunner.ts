@@ -5,7 +5,7 @@ import { handleError } from '@/utils/errorHandler';
 import { useConfigureSSO } from '../ConfigureSSOContext';
 import type { SubmitCtx, SubmitResult } from '../machine/submit';
 import type { WizardStepId } from '../types';
-import { useWizardMachine } from './WizardMachineContext';
+import { useWizard } from './Wizard';
 
 /**
  * Centralizes the submit lifecycle for a ConfigureSSO step's primary action
@@ -33,22 +33,21 @@ import { useWizardMachine } from './WizardMachineContext';
  * step's transition) — it never publishes a handler up to a sibling footer
  * (no action registry).
  *
- * ## Spike → machine adaptation
+ * ## Navigation via the wizard facade
  *
- * The footer spike (b8ebd14b7) drove navigation through the OLD
- * `useWizard().goNext/goToStep`. After the cutover, navigation is the pure
- * state machine: this runner dispatches `NEXT` / `GOTO` against the reducer.
- * The runner is the single seam where that swap happened, so the steps and the
- * footer's `Step.Footer.Submit` part did not have to change shape.
+ * Navigation routes through the generic `useWizard()` facade: this runner calls
+ * `goNext()` / `goToStep(id)` — the wizard's internal state machine is hidden.
+ * The runner is the single seam owning the lifecycle, so the steps and the
+ * footer's `Step.Footer.Submit` part do not have to change shape.
  *
- * `onSubmit` receives a {@link SubmitCtx} built from the context + machine so
+ * `onSubmit` receives a {@link SubmitCtx} built from the context + wizard nav so
  * the handlers stay pure and unit-testable (they live in `machine/submit.ts`).
  *
- * Result handling mirrors the spike exactly:
- * - no `onSubmit` -> plain `NEXT` (linear advance, e.g. the test step's
+ * Result handling:
+ * - no `onSubmit` -> plain `goNext()` (linear advance, e.g. the test step's
  *   Continue when the gate passes).
- * - `void` / `{ ok: true }` -> `NEXT`.
- * - `{ ok: true; goTo }` -> `GOTO` that step (branching steps name their
+ * - `void` / `{ ok: true }` -> `goNext()`.
+ * - `{ ok: true; goTo }` -> `goToStep(goTo)` (branching steps name their
  *   target; e.g. select-provider jumps to `configure` after create).
  * - `{ ok: false; error }` -> surface the card-level error, stay put.
  * - `{ ok: false }` (no error) -> stay put; the step already mapped the
@@ -59,7 +58,7 @@ export function useSubmitRunner(): (
   onSubmit?: (ctx: SubmitCtx) => Promise<SubmitResult> | SubmitResult,
 ) => Promise<void> {
   const card = useCardState();
-  const { dispatch } = useWizardMachine();
+  const { goNext, goToStep } = useWizard();
   const { facts, mutations, provider, setProvider, primaryEmailAddress } = useConfigureSSO();
   const { t } = useLocalizations();
 
@@ -68,7 +67,7 @@ export function useSubmitRunner(): (
 
     // No step-specific submit logic: just advance linearly.
     if (!onSubmit) {
-      dispatch({ type: 'NEXT' });
+      goNext();
       return;
     }
 
@@ -82,9 +81,9 @@ export function useSubmitRunner(): (
         setProvider,
         primaryEmailAddress,
         // Imperative escape hatch — most steps express navigation via the
-        // returned `goTo`, but `nav.goToStep` is wired to the machine for the
+        // returned `goTo`, but `nav.goToStep` is wired to the wizard for the
         // handful that need to jump mid-submit.
-        nav: { goToStep: step => dispatch({ type: 'GOTO', step }) },
+        nav: { goToStep },
       };
 
       const res = await onSubmit(ctx);
@@ -93,9 +92,9 @@ export function useSubmitRunner(): (
         // Branching steps can name their target; everyone else advances
         // linearly. Either way navigation is the runner's job, not the step's.
         if (res && res.goTo) {
-          dispatch({ type: 'GOTO', step: res.goTo as WizardStepId });
+          goToStep(res.goTo as WizardStepId);
         } else {
-          dispatch({ type: 'NEXT' });
+          goNext();
         }
         return;
       }

@@ -5,11 +5,10 @@ import { bindCreateFixtures } from '@/test/create-fixtures';
 import { render, screen, waitFor } from '@/test/utils';
 import { CardStateProvider } from '@/ui/elements/contexts';
 
-const dispatch = vi.fn();
+const reset = vi.fn();
 
-vi.mock('../elements/WizardMachineContext', () => ({
-  useWizardMachine: () => ({ dispatch }),
-  WizardMachineProvider: ({ children }: { children: React.ReactNode }) => children,
+vi.mock('../elements/Wizard', () => ({
+  useWizard: () => ({ reset }),
 }));
 
 const setProvider = vi.fn();
@@ -58,7 +57,7 @@ const renderDialog = (
 };
 
 const resetMocks = () => {
-  dispatch.mockReset();
+  reset.mockReset();
   setProvider.mockReset();
   deleteEnterpriseConnection.mockReset();
   deleteEnterpriseConnection.mockResolvedValue({} as DeletedObjectResource);
@@ -143,7 +142,7 @@ describe('ResetConnectionDialog', () => {
       expect(deleteEnterpriseConnection).toHaveBeenCalledWith('idn_connection_1');
     });
     expect(setProvider).toHaveBeenCalledWith(undefined);
-    expect(dispatch).toHaveBeenCalledWith({ type: 'RESET' });
+    expect(reset).toHaveBeenCalledTimes(1);
     await waitFor(() => {
       expect(onClose).toHaveBeenCalledTimes(1);
     });

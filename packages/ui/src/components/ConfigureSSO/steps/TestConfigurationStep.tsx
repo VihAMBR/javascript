@@ -39,7 +39,7 @@ import { handleError } from '@/utils/errorHandler';
 
 import { useConfigureSSO } from '../ConfigureSSOContext';
 import { Step } from '../elements/Step';
-import { useWizardMachine } from '../elements/WizardMachineContext';
+import { useWizard } from '../elements/Wizard';
 import type { SubmitResult } from '../machine/submit';
 import { TestRunHowToFixSection } from './TestRunHowToFixSection';
 
@@ -47,7 +47,7 @@ const TEST_RUNS_PAGE_SIZE = 5;
 const TEST_RESULTS_TABLE_COLUMN_COUNT = 3;
 
 export const TestConfigurationStep = (): JSX.Element => {
-  const { dispatch } = useWizardMachine();
+  const { goPrev } = useWizard();
   const { enterpriseConnection, facts, refreshTestRuns } = useConfigureSSO();
   const card = useCardState();
 
@@ -182,7 +182,7 @@ export const TestConfigurationStep = (): JSX.Element => {
 
         <Step.Footer>
           <Step.Footer.Reset />
-          <Step.Footer.Previous onClick={() => dispatch({ type: 'BACK' })} />
+          <Step.Footer.Previous onClick={() => goPrev()} />
           <ContinueTestSsoStepButton hasSuccessfulTestRun={facts.hasSuccessfulTestRun} />
         </Step.Footer>
       </Step>

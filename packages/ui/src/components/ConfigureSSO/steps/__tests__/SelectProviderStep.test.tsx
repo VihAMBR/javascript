@@ -6,13 +6,14 @@ import { bindCreateFixtures } from '@/test/create-fixtures';
 import { render, screen, waitFor } from '@/test/utils';
 import { CardStateProvider } from '@/ui/elements/contexts';
 
-// Navigation is now the pure state machine: the step renders
-// `Step.Footer.Submit`, whose runner dispatches against the machine instead of
-// calling the legacy `useWizard().goToStep`. We assert on the dispatched events.
-const dispatch = vi.fn();
+// Navigation goes through the generic wizard facade: the step renders
+// `Step.Footer.Submit`, whose runner calls `useWizard().goNext` / `goToStep`.
+// We assert on those nav calls.
+const goNext = vi.fn();
+const goToStep = vi.fn();
 
-vi.mock('../../elements/WizardMachineContext', () => ({
-  useWizardMachine: () => ({ current: 'select-provider', direction: 0, dispatch }),
+vi.mock('../../elements/Wizard', () => ({
+  useWizard: () => ({ current: 'select-provider', goNext, goToStep }),
 }));
 
 const createEnterpriseConnection = vi.fn();
@@ -59,7 +60,8 @@ const renderStep = (
 };
 
 const resetMocks = () => {
-  dispatch.mockReset();
+  goNext.mockReset();
+  goToStep.mockReset();
   setProvider.mockClear();
   createEnterpriseConnection.mockReset();
   createEnterpriseConnection.mockResolvedValue(undefined);
@@ -148,7 +150,7 @@ describe('SelectProviderStep', () => {
     expect(customSamlRadio).toBeChecked();
   });
 
-  it('records the provider and dispatches GOTO configure when Continue is clicked', async () => {
+  it('records the provider and jumps to configure when Continue is clicked', async () => {
     resetMocks();
     const callOrder: string[] = [];
     setProvider.mockImplementation((next: 'saml_okta' | 'saml_custom') => {
@@ -159,8 +161,8 @@ describe('SelectProviderStep', () => {
       callOrder.push('createEnterpriseConnection');
       return Promise.resolve(undefined);
     });
-    dispatch.mockImplementation((event: { type: string }) => {
-      callOrder.push(`dispatch:${event.type}`);
+    goToStep.mockImplementation((step: string) => {
+      callOrder.push(`goToStep:${step}`);
     });
 
     const { wrapper } = await createFixtures();
@@ -170,14 +172,14 @@ describe('SelectProviderStep', () => {
     await userEvent.click(screen.getByRole('button', { name: /Continue/i }));
 
     await waitFor(() => {
-      expect(dispatch).toHaveBeenCalledWith({ type: 'GOTO', step: 'configure' });
+      expect(goToStep).toHaveBeenCalledWith('configure');
     });
 
     expect(setProvider).toHaveBeenCalledWith('saml_okta');
     expect(createEnterpriseConnection).toHaveBeenCalledWith('saml_okta', contextState.primaryEmailAddress);
     // setProvider fires on radio change and again inside the submit handler; the
-    // create then the GOTO are the tail of the order.
-    expect(callOrder.slice(-2)).toEqual(['createEnterpriseConnection', 'dispatch:GOTO']);
+    // create then the jump to configure are the tail of the order.
+    expect(callOrder.slice(-2)).toEqual(['createEnterpriseConnection', 'goToStep:configure']);
   });
 
   it('forwards the Custom SAML backend provider id when selected', async () => {
@@ -189,7 +191,7 @@ describe('SelectProviderStep', () => {
     await userEvent.click(screen.getByRole('button', { name: /Continue/i }));
 
     await waitFor(() => {
-      expect(dispatch).toHaveBeenCalledWith({ type: 'GOTO', step: 'configure' });
+      expect(goToStep).toHaveBeenCalledWith('configure');
     });
 
     expect(setProvider).toHaveBeenCalledWith('saml_custom');
@@ -214,7 +216,8 @@ describe('SelectProviderStep', () => {
       expect(createEnterpriseConnection).toHaveBeenCalledWith('saml_okta', contextState.primaryEmailAddress);
     });
 
-    expect(dispatch).not.toHaveBeenCalled();
+    expect(goToStep).not.toHaveBeenCalled();
+    expect(goNext).not.toHaveBeenCalled();
   });
 
   it('disables Previous on the first step', async () => {
@@ -239,11 +242,11 @@ describe('SelectProviderStep', () => {
     await userEvent.click(screen.getByRole('button', { name: /Continue/i }));
 
     await waitFor(() => {
-      expect(dispatch).toHaveBeenCalledWith({ type: 'GOTO', step: 'configure' });
+      expect(goToStep).toHaveBeenCalledWith('configure');
     });
 
     expect(setProvider).toHaveBeenCalledWith('saml_okta');
     expect(createEnterpriseConnection).toHaveBeenCalledWith('saml_okta', contextState.primaryEmailAddress);
-    expect(dispatch).not.toHaveBeenCalledWith({ type: 'GOTO', step: 'verify-domain' });
+    expect(goToStep).not.toHaveBeenCalledWith('verify-domain');
   });
 });

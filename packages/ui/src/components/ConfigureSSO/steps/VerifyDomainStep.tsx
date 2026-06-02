@@ -23,17 +23,16 @@ import { useConfigureSSO } from '../ConfigureSSOContext';
 import { Step } from '../elements/Step';
 import { useWizard, Wizard } from '../elements/Wizard';
 import { InnerStepCounter } from '../elements/Wizard/InnerStepCounter';
-import { useWizardMachine } from '../elements/WizardMachineContext';
 
 export const VerifyDomainStep = (): JSX.Element => {
   const { user } = useUser();
   const { enterpriseConnection, facts } = useConfigureSSO();
   const { t } = useLocalizations();
-  // The top-level machine advances when this step completes. The inner
+  // The top-level wizard advances when this step completes. The inner
   // provide-email → verify-email flow keeps its own nested <Wizard>; only its
-  // terminal step bubbles into the machine via the `onComplete` injected below.
-  const { dispatch } = useWizardMachine();
-  const completeStep = () => dispatch({ type: 'NEXT' });
+  // terminal step bubbles into the top-level wizard via the `onComplete`
+  // injected below (kept for now; a later sub-item drops it for fall-through).
+  const { goNext: completeStep } = useWizard();
 
   const emailToVerify =
     user?.primaryEmailAddress ?? user?.emailAddresses?.find(e => e.verification.status !== 'verified');
@@ -193,7 +192,7 @@ export const ProvideEmailStep = ({ emailAddressRef, preExistingEmailIdRef }: Pro
 
     // Same email address as previously submitted, skip the flow
     if (current && normalizeEmail(current.emailAddress) === normalizeEmail(submittedEmail)) {
-      await goNext();
+      goNext();
       return;
     }
 
@@ -216,7 +215,7 @@ export const ProvideEmailStep = ({ emailAddressRef, preExistingEmailIdRef }: Pro
         }
       }
 
-      await goNext();
+      goNext();
     } catch (err) {
       handleError(err as Error, [], card.setError);
     } finally {

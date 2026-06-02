@@ -25,6 +25,7 @@ import { useConfigureSSO } from '../../../ConfigureSSOContext';
 import { Step } from '../../../elements/Step';
 import { useWizard, Wizard } from '../../../elements/Wizard';
 import { InnerStepCounter } from '../../../elements/Wizard/InnerStepCounter';
+import type { ProviderConfigureStepsProps } from '../index';
 import {
   applySamlSubmitError,
   buildSamlConfigurationPayload,
@@ -36,9 +37,9 @@ import {
   type IdpConfigurationMode,
 } from './shared/IdentityProviderConfigurationModes';
 
-export const SamlOktaConfigureSteps = (): JSX.Element => {
+export const SamlOktaConfigureSteps = ({ onComplete }: ProviderConfigureStepsProps): JSX.Element => {
   return (
-    <>
+    <Wizard onComplete={onComplete}>
       <Wizard.Step id='create-app'>
         <Step.Header
           title={localizationKeys('configureSSO.configureStep.samlOkta.mainHeaderTitle')}
@@ -80,7 +81,7 @@ export const SamlOktaConfigureSteps = (): JSX.Element => {
         </Step.Header>
         <SamlOktaIdentityProviderMetadataStep />
       </Wizard.Step>
-    </>
+    </Wizard>
   );
 };
 

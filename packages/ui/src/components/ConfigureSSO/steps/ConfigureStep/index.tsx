@@ -4,8 +4,7 @@ import { descriptors, Flow } from '@/customizables';
 
 import { useConfigureSSO } from '../../ConfigureSSOContext';
 import { Step } from '../../elements/Step';
-import { Wizard } from '../../elements/Wizard';
-import { useWizardMachine } from '../../elements/WizardMachineContext';
+import { useWizard } from '../../elements/Wizard';
 import type { ProviderType } from '../../types';
 import {
   SamlCustomConfigureSteps,
@@ -14,7 +13,18 @@ import {
   SamlOktaConfigureSteps,
 } from './saml';
 
-const STEPS_BY_PROVIDER: Record<ProviderType, () => JSX.Element> = {
+/**
+ * Props every provider sub-flow accepts. Each provider hosts its OWN nested
+ * `<Wizard>` with statically-declared `<Wizard.Step>` children, so the generic
+ * engine can derive its step graph at that boundary. `onComplete` bubbles the
+ * inner terminal step into the top-level wizard (kept for now; a later sub-item
+ * drops it for plain parent fall-through).
+ */
+export type ProviderConfigureStepsProps = {
+  onComplete: () => void;
+};
+
+const STEPS_BY_PROVIDER: Record<ProviderType, (props: ProviderConfigureStepsProps) => JSX.Element> = {
   saml_custom: SamlCustomConfigureSteps,
   saml_okta: SamlOktaConfigureSteps,
   saml_google: SamlGoogleConfigureSteps,
@@ -23,10 +33,9 @@ const STEPS_BY_PROVIDER: Record<ProviderType, () => JSX.Element> = {
 
 export const ConfigureStep = (): JSX.Element | null => {
   const { provider } = useConfigureSSO();
-  // The inner SAML sub-step flow keeps its own nested <Wizard> (untouched —
-  // slated for the TXT rework). Only its terminal step advances the top-level
-  // machine, via the injected `onComplete`.
-  const { dispatch } = useWizardMachine();
+  // Switching provider unmounts/mounts a whole nested wizard as a unit. The
+  // top-level wizard advances when the inner flow completes, via `onComplete`.
+  const { goNext } = useWizard();
 
   // Type guard, at this point the provider should have been defined
   if (!provider) {
@@ -46,9 +55,7 @@ export const ConfigureStep = (): JSX.Element | null => {
         elementDescriptor={descriptors.configureSSOStep}
         elementId={descriptors.configureSSOStep.setId('configure')}
       >
-        <Wizard onComplete={() => dispatch({ type: 'NEXT' })}>
-          <StepsByProvider />
-        </Wizard>
+        <StepsByProvider onComplete={goNext} />
       </Step>
     </Flow.Part>
   );
