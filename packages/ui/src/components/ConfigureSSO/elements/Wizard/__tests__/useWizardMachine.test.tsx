@@ -116,6 +116,33 @@ describe('useWizardMachine', () => {
     expect(result.current.current).toBe('confirmation');
   });
 
+  it('marks isInitialStep true on mount and clears it after any navigation', () => {
+    const { result } = renderMachine({ domainVerified: true });
+    // Fresh mount: history holds only the initial step → initial load.
+    expect(result.current.isInitialStep).toBe(true);
+
+    act(() => result.current.goNext());
+    expect(result.current.current).toBe('configure');
+    expect(result.current.isInitialStep).toBe(false);
+
+    // Going back does not restore the initial flag — we have navigated.
+    act(() => result.current.goPrev());
+    expect(result.current.current).toBe('select-provider');
+    expect(result.current.isInitialStep).toBe(false);
+  });
+
+  it('clears isInitialStep on a goToStep jump (breadcrumb navigation)', () => {
+    const { result } = renderMachine({ domainVerified: true });
+    expect(result.current.isInitialStep).toBe(true);
+
+    act(() => result.current.goToStep('test'));
+
+    expect(result.current.current).toBe('test');
+    // A breadcrumb jump is navigation, not an initial landing — even though its
+    // direction is 0, history has grown so isInitialStep is false.
+    expect(result.current.isInitialStep).toBe(false);
+  });
+
   it('exposes the breadcrumb active steps minus hidden ones', () => {
     const { result } = renderMachine({ domainVerified: true });
     expect(result.current.activeSteps.map(s => s.id)).toEqual(['verify-domain', 'configure', 'test', 'confirmation']);

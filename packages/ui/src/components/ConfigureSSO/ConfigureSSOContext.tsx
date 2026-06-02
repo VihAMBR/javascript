@@ -2,6 +2,7 @@ import type { EmailAddressResource, EnterpriseConnectionResource } from '@clerk/
 import React, { type PropsWithChildren } from 'react';
 
 import type { EnterpriseConnectionMutations } from './hooks/useEnterpriseConnectionMutations';
+import type { TestRunsView } from './hooks/useOrganizationEnterpriseConnection';
 import type { ProviderType } from './types';
 
 /**
@@ -80,6 +81,12 @@ export interface ConfigureSSOData {
    */
   facts: WizardFacts;
   /**
+   * The single source of test-run state — the paginated list, page cursor, and
+   * table-level loading — owned by `useOrganizationEnterpriseConnection`. The
+   * Test step reads its table off this instead of issuing its own fetch.
+   */
+  testRuns: TestRunsView;
+  /**
    * Re-runs the successful-test-run probe so `facts.hasSuccessfulTestRun`
    * reflects a run that just completed.
    */
@@ -100,6 +107,11 @@ interface ConfigureSSOProviderProps {
    * `useOrganizationEnterpriseConnection`. The provider never derives state itself.
    */
   facts: WizardFacts;
+  /**
+   * The single test-run source (list + page + table loading) owned by
+   * `useOrganizationEnterpriseConnection`.
+   */
+  testRuns: TestRunsView;
   /**
    * Re-runs the successful-test-run probe owned by `useOrganizationEnterpriseConnection`.
    */
@@ -124,6 +136,7 @@ ConfigureSSOContext.displayName = 'ConfigureSSOContext';
 export const ConfigureSSOProvider = ({
   enterpriseConnection,
   facts,
+  testRuns,
   refreshTestRuns,
   contentRef,
   mutations,
@@ -144,6 +157,7 @@ export const ConfigureSSOProvider = ({
       enterpriseConnection,
       isDomainTakenByOtherOrg,
       facts,
+      testRuns,
       refreshTestRuns,
       mutations,
       primaryEmailAddress,
@@ -155,6 +169,7 @@ export const ConfigureSSOProvider = ({
       mutations,
       isDomainTakenByOtherOrg,
       facts,
+      testRuns,
       refreshTestRuns,
       primaryEmailAddress,
     ],

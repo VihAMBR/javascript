@@ -23,6 +23,13 @@ export interface WizardState {
    * `current`; PREV pops to the second-to-last.
    */
   history: string[];
+  /**
+   * Latched `true` the first time any navigation event (`NEXT`/`PREV`/`GOTO`)
+   * is reduced, and never flips back to `false` except on `RESET` (a fresh
+   * start). Lets the host tell "still on the initial mount step" apart from
+   * "navigated back to it", which `history.length` alone cannot.
+   */
+  hasNavigated: boolean;
 }
 
 export type WizardEvent = { type: 'NEXT' } | { type: 'PREV' } | { type: 'GOTO'; step: string } | { type: 'RESET' };
@@ -81,17 +88,18 @@ export const initialState = (config: WizardConfig): WizardState => {
   const steps = enabledSteps(config);
   if (steps.length === 0) {
     const fallback = config.descriptors[0]?.id ?? '';
-    return { current: fallback, direction: 0, history: [fallback] };
+    return { current: fallback, direction: 0, history: [fallback], hasNavigated: false };
   }
   const firstUnsatisfied = steps.find(s => !isStepSatisfied(s, config.guards));
   const target = (firstUnsatisfied ?? steps[steps.length - 1]).id;
-  return { current: target, direction: 0, history: [target] };
+  return { current: target, direction: 0, history: [target], hasNavigated: false };
 };
 
 const advance = (state: WizardState, next: string, direction: 1 | 0): WizardState => ({
   current: next,
   direction,
   history: [...state.history, next],
+  hasNavigated: true,
 });
 
 /**
@@ -129,7 +137,7 @@ export const reduce = (state: WizardState, event: WizardEvent, config: WizardCon
       }
       const history = state.history.slice(0, -1);
       const previous = history[history.length - 1];
-      return { current: previous, direction: -1, history };
+      return { current: previous, direction: -1, history, hasNavigated: true };
     }
 
     case 'GOTO': {
@@ -147,8 +155,9 @@ export const reduce = (state: WizardState, event: WizardEvent, config: WizardCon
       // Reset to the configured reset step (or the first declared step),
       // force-enabled: an `enabled` guard reading stale inputs (e.g. a
       // not-yet-refetched "has connection") must not gate the reset target out.
+      // A reset is a fresh start, so `hasNavigated` clears.
       const target = config.resetStepId ?? config.descriptors[0]?.id ?? state.current;
-      return { current: target, direction: 0, history: [target] };
+      return { current: target, direction: 0, history: [target], hasNavigated: false };
     }
 
     default:

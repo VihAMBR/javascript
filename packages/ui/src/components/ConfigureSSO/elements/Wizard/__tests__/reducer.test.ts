@@ -42,6 +42,7 @@ const stateAt = (current: string, history: string[] = [current]): WizardState =>
   current,
   direction: 0,
   history,
+  hasNavigated: false,
 });
 
 describe('generic wizard reducer', () => {
@@ -158,6 +159,34 @@ describe('generic wizard reducer', () => {
       const noResetConfig: WizardConfig = { descriptors: STEPS, guards: guardsFor({}) };
       const next = reduce(stateAt('confirmation'), { type: 'RESET' }, noResetConfig);
       expect(next.current).toBe('verify-domain');
+    });
+  });
+
+  describe('hasNavigated', () => {
+    it('starts false on the initial state', () => {
+      expect(initialState(config()).hasNavigated).toBe(false);
+    });
+
+    it('latches true on NEXT, PREV, and GOTO', () => {
+      const afterNext = reduce(stateAt('verify-domain'), { type: 'NEXT' }, config({ domainVerified: false }));
+      expect(afterNext.hasNavigated).toBe(true);
+
+      const afterPrev = reduce(
+        stateAt('select-provider', ['verify-domain', 'select-provider']),
+        { type: 'PREV' },
+        config(),
+      );
+      expect(afterPrev.hasNavigated).toBe(true);
+
+      const afterGoto = reduce(stateAt('verify-domain'), { type: 'GOTO', step: 'configure' }, config());
+      expect(afterGoto.hasNavigated).toBe(true);
+    });
+
+    it('clears back to false on RESET (a fresh start)', () => {
+      const navigated = reduce(stateAt('verify-domain'), { type: 'GOTO', step: 'configure' }, config());
+      expect(navigated.hasNavigated).toBe(true);
+      const afterReset = reduce(navigated, { type: 'RESET' }, config({ hasConnection: true }));
+      expect(afterReset.hasNavigated).toBe(false);
     });
   });
 

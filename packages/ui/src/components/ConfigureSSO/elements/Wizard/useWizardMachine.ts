@@ -60,7 +60,9 @@ export const useWizardMachine = ({
   // Seed lazily so the wizard mounts on the right step in a single render pass:
   // an explicit `initialStepId` wins; otherwise the guard-derived initial step.
   const [state, setState] = React.useState<WizardState>(() =>
-    initialStepId ? { current: initialStepId, direction: 0, history: [initialStepId] } : initialState(config),
+    initialStepId
+      ? { current: initialStepId, direction: 0, history: [initialStepId], hasNavigated: false }
+      : initialState(config),
   );
 
   // Render-updated mirror of the latest config so the stable dispatch below
@@ -139,6 +141,11 @@ export const useWizardMachine = ({
   const navigable = enabledSteps(config);
   const navIndex = navigable.findIndex(s => s.id === current);
 
+  // Initial iff no navigation has happened since mount/reset. Backed by the
+  // reducer's latched `hasNavigated` (not `history.length`, which a back-step to
+  // the mount step would wrongly reset to 1).
+  const isInitialStep = !state.hasNavigated;
+
   return React.useMemo<WizardContextValue>(
     () => ({
       current,
@@ -148,6 +155,7 @@ export const useWizardMachine = ({
       currentIndex,
       totalSteps: activeSteps.length,
       isTerminal,
+      isInitialStep,
       isNested,
       isFirstStep: navIndex <= 0 && (!parentWizard || parentWizard.isFirstStep),
       isLastStep: navIndex === navigable.length - 1 && (!parentWizard || parentWizard.isLastStep),
@@ -163,6 +171,7 @@ export const useWizardMachine = ({
       currentStep,
       currentIndex,
       isTerminal,
+      isInitialStep,
       isNested,
       navIndex,
       navigable.length,

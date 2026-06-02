@@ -64,11 +64,12 @@ const toWizardFacts = (state: OrganizationEnterpriseConnectionState): WizardFact
 });
 
 export const ConfigureSSOContent = ({ contentRef }: { contentRef: React.RefObject<HTMLDivElement> }) => {
-  const { isLoading, enterpriseConnection, state, refreshTestRuns, mutations, primaryEmailAddress } =
+  const { isLoading, enterpriseConnection, state, testRuns, refreshTestRuns, mutations, primaryEmailAddress } =
     useOrganizationEnterpriseConnection();
 
   // Gate loading one level above the provider so the context never observes a
-  // loading state.
+  // loading state. The single test-run source is part of this initial fetch, so
+  // a cold landing on the test step is covered by the full skeleton here.
   if (isLoading) {
     return <ConfigureSSOSkeleton />;
   }
@@ -77,6 +78,7 @@ export const ConfigureSSOContent = ({ contentRef }: { contentRef: React.RefObjec
     <ConfigureSSOProtect>
       <ConfigureSSOProvider
         facts={toWizardFacts(state)}
+        testRuns={testRuns}
         refreshTestRuns={refreshTestRuns}
         enterpriseConnection={enterpriseConnection}
         contentRef={contentRef}

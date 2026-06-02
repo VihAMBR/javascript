@@ -129,6 +129,14 @@ export interface WizardContextValue {
    */
   isTerminal: boolean;
   /**
+   * `true` while the wizard still sits on the step it first mounted on and no
+   * navigation has happened yet (`NEXT`/`PREV`/`GOTO` all clear it). Lets a step
+   * tell "we landed here on the initial load" apart from "we navigated in
+   * later", without inspecting the navigation history itself. Used to drive
+   * load-once-then-refetch-on-entry data semantics.
+   */
+  isInitialStep: boolean;
+  /**
    * `true` when this wizard is rendered inside another wizard. The outermost
    * wizard owns the breadcrumb / footer chrome; nested wizards just contribute
    * their own active step bodies.

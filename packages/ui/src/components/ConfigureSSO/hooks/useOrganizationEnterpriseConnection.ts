@@ -2,6 +2,7 @@ import { __internal_useUserEnterpriseConnections, useOrganization, useSession, u
 import type {
   EmailAddressResource,
   EnterpriseConnectionResource,
+  EnterpriseConnectionTestRunResource,
   OrganizationResource,
   SignedInSessionResource,
   UserResource,
@@ -91,10 +92,61 @@ export interface OrganizationEnterpriseConnection {
    */
   mutations: EnterpriseConnectionMutations;
   /**
-   * Re-runs the successful-test-run probe so `state.hasSuccessfulTestRun` picks
-   * up a run that just completed.
+   * The single source of test-run state — the paginated list the Test step
+   * renders plus the page cursor and table-level loading. Fetched as part of
+   * the initial load, so a cold landing on the test step is covered by the full
+   * skeleton; re-entering the step later refetches via {@link TestRunsView.refresh}.
+   */
+  testRuns: TestRunsView;
+  /**
+   * Re-runs the successful-test-run probe (and visible list page) so
+   * `state.hasSuccessfulTestRun` and the table pick up a run that just
+   * completed.
    */
   refreshTestRuns: () => Promise<unknown>;
+}
+
+/**
+ * The Test step's view onto the single test-run source: the visible page of
+ * rows, pagination cursor, and table-level loading signals. Lives on the
+ * umbrella hook so the step reads it from context instead of issuing its own
+ * fetch.
+ */
+export interface TestRunsView {
+  /**
+   * The current page of test runs the table renders.
+   */
+  rows: EnterpriseConnectionTestRunResource[];
+  /**
+   * Total number of test runs across all pages, for pagination.
+   */
+  totalCount: number;
+  /**
+   * `true` only on the cold first load (drives the full skeleton upstream).
+   */
+  isLoading: boolean;
+  /**
+   * `true` while a background list refetch is in flight with previous rows kept
+   * visible — drives the table spinner on re-entry, never the full skeleton.
+   */
+  isFetching: boolean;
+  /**
+   * `true` while polling for a freshly created run to appear.
+   */
+  isPolling: boolean;
+  /**
+   * The current (1-based) page.
+   */
+  page: number;
+  /**
+   * Move the list to a specific page (drives the single source's fetch).
+   */
+  setPage: (page: number) => void;
+  /**
+   * Force a refetch of the visible page (and the success probe), keeping
+   * previous rows visible while in flight.
+   */
+  refresh: () => Promise<unknown>;
 }
 
 /**
@@ -132,6 +184,12 @@ export const useOrganizationEnterpriseConnection = (): OrganizationEnterpriseCon
   const {
     hasSuccessfulTestRun,
     isLoading: isLoadingTestRuns,
+    isFetching: isFetchingTestRuns,
+    rows: testRunRows,
+    totalCount: testRunTotalCount,
+    isPolling: isPollingTestRuns,
+    page: testRunPage,
+    setPage: setTestRunPage,
     refresh: refreshTestRuns,
   } = useEnterpriseConnectionTestRuns(enterpriseConnection);
 
@@ -148,6 +206,29 @@ export const useOrganizationEnterpriseConnection = (): OrganizationEnterpriseCon
     updateEnterpriseConnection,
     deleteEnterpriseConnection,
   });
+
+  const testRuns = useMemo<TestRunsView>(
+    () => ({
+      rows: testRunRows,
+      totalCount: testRunTotalCount,
+      isLoading: isLoadingTestRuns,
+      isFetching: isFetchingTestRuns,
+      isPolling: isPollingTestRuns,
+      page: testRunPage,
+      setPage: setTestRunPage,
+      refresh: refreshTestRuns,
+    }),
+    [
+      testRunRows,
+      testRunTotalCount,
+      isLoadingTestRuns,
+      isFetchingTestRuns,
+      isPollingTestRuns,
+      testRunPage,
+      setTestRunPage,
+      refreshTestRuns,
+    ],
+  );
 
   const state = useMemo<OrganizationEnterpriseConnectionState>(() => {
     // The email whose domain backs the connection: the primary if present,
@@ -181,6 +262,7 @@ export const useOrganizationEnterpriseConnection = (): OrganizationEnterpriseCon
     primaryEmailAddress,
     state,
     mutations,
+    testRuns,
     refreshTestRuns,
   };
 };

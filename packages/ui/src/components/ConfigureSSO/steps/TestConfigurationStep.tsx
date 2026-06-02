@@ -1,7 +1,6 @@
-import { __internal_useEnterpriseConnectionTestRuns } from '@clerk/shared/react/index';
 import type { EnterpriseConnectionTestRunResource } from '@clerk/shared/types';
 import type { ReactNode } from 'react';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 
 import type { LocalizationKey } from '@/customizables';
 import {
@@ -40,30 +39,45 @@ import { handleError } from '@/utils/errorHandler';
 import { useConfigureSSO } from '../ConfigureSSOContext';
 import { Step } from '../elements/Step';
 import { useWizard } from '../elements/Wizard';
+import { TEST_RUNS_PAGE_SIZE } from '../hooks/useEnterpriseConnectionTestRuns';
 import type { SubmitResult } from '../machine/submit';
 import { TestRunHowToFixSection } from './TestRunHowToFixSection';
 
-const TEST_RUNS_PAGE_SIZE = 5;
 const TEST_RESULTS_TABLE_COLUMN_COUNT = 3;
 
 export const TestConfigurationStep = (): JSX.Element => {
-  const { goPrev } = useWizard();
-  const { enterpriseConnection, facts, refreshTestRuns } = useConfigureSSO();
+  const { goPrev, isInitialStep } = useWizard();
+  const { facts, testRuns } = useConfigureSSO();
   const card = useCardState();
 
-  const [currentPage, setCurrentPage] = useState(1);
-
   const {
-    data: testRuns,
+    rows,
     totalCount,
     isLoading: areTestRunsLoading,
     isFetching: areTestRunsFetching,
     isPolling,
-    revalidate: revalidateTestRuns,
-  } = __internal_useEnterpriseConnectionTestRuns({
-    enterpriseConnectionId: enterpriseConnection?.id ?? null,
-    params: { initialPage: currentPage, pageSize: TEST_RUNS_PAGE_SIZE },
-  });
+    page: currentPage,
+    setPage: setCurrentPage,
+    refresh: refreshTestRuns,
+  } = testRuns;
+
+  // The wizard's initial load already fetched the test-runs (covered by the
+  // full skeleton), so landing on the test step on that first load must NOT
+  // refetch. Navigating INTO the step later (forward, back, or breadcrumb)
+  // should refetch so the table reflects any run kicked off elsewhere — that
+  // refetch surfaces as the table-level `isFetching` spinner, never the full
+  // skeleton.
+  //
+  // The step only mounts while it is the current step, so this runs once per
+  // entry. `isInitialStep` is the wizard's own "no navigation yet" signal, read
+  // at mount: this fires a navigation-driven data refresh, it is NOT syncing
+  // state via an effect. Empty deps → mount-only, so re-renders never re-fire.
+  useEffect(() => {
+    if (!isInitialStep) {
+      void refreshTestRuns();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []);
 
   const isRefreshingTestRuns = areTestRunsFetching && !areTestRunsLoading;
   const showRefreshLogsSpinner = useSpinDelay(isRefreshingTestRuns);
@@ -71,9 +85,9 @@ export const TestConfigurationStep = (): JSX.Element => {
 
   const handleTestRunCreated = () => {
     setCurrentPage(1);
-    void revalidateTestRuns();
-    // Keep the centralized success probe (`facts.hasSuccessfulTestRun`) in sync
-    // with the run that just completed so the Continue gate reflects it.
+    // Refetch the single source: the visible list (so the new run shows up and
+    // polling arms) and the success probe (so `facts.hasSuccessfulTestRun` and
+    // the Continue gate reflect the run that just completed).
     void refreshTestRuns();
   };
 
@@ -118,7 +132,7 @@ export const TestConfigurationStep = (): JSX.Element => {
                 variant='bordered'
                 colorScheme='secondary'
                 size='xs'
-                onClick={() => void revalidateTestRuns()}
+                onClick={() => void refreshTestRuns()}
                 isDisabled={showRefreshLogsSpinner}
                 sx={t => ({ gap: t.space.$1x5 })}
               >
@@ -145,7 +159,7 @@ export const TestConfigurationStep = (): JSX.Element => {
 
             <Col sx={{ flex: 1, minHeight: 0 }}>
               <TestResultsTable
-                rows={testRuns ?? []}
+                rows={rows}
                 isPolling={isPolling}
                 isLoading={areTestRunsLoading}
                 page={currentPage}
