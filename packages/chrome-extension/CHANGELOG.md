@@ -1,5 +1,15 @@
 # Change Log
 
+## 3.1.33
+
+### Patch Changes
+
+- Updated dependencies [[`0aa6e81`](https://github.com/clerk/javascript/commit/0aa6e8190bcd7204353518539514e8ba72518389), [`b295af3`](https://github.com/clerk/javascript/commit/b295af3d5bb12e09a502cae4a935d2e7f5d35d5c), [`b5efe17`](https://github.com/clerk/javascript/commit/b5efe177fb52b735f9c3dfd66d9158cc15f5e41e), [`8e1bd48`](https://github.com/clerk/javascript/commit/8e1bd48a91dc07751493f41416d2a68b89e114cc)]:
+  - @clerk/ui@1.15.1
+  - @clerk/clerk-js@6.14.1
+  - @clerk/shared@4.15.1
+  - @clerk/react@6.7.4
+
 ## 3.1.32
 
 ### Patch Changes

@@ -1,5 +1,13 @@
 # @clerk/hono
 
+## 0.1.34
+
+### Patch Changes
+
+- Updated dependencies [[`27c4d75`](https://github.com/clerk/javascript/commit/27c4d750e067d54bc60e6c21d6f416e326cd77fc), [`b295af3`](https://github.com/clerk/javascript/commit/b295af3d5bb12e09a502cae4a935d2e7f5d35d5c), [`27c4d75`](https://github.com/clerk/javascript/commit/27c4d750e067d54bc60e6c21d6f416e326cd77fc), [`8e1bd48`](https://github.com/clerk/javascript/commit/8e1bd48a91dc07751493f41416d2a68b89e114cc)]:
+  - @clerk/backend@3.5.1
+  - @clerk/shared@4.15.1
+
 ## 0.1.33
 
 ### Patch Changes

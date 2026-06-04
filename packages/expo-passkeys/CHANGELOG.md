@@ -1,5 +1,12 @@
 # @clerk/expo-passkeys
 
+## 1.1.2
+
+### Patch Changes
+
+- Updated dependencies [[`b295af3`](https://github.com/clerk/javascript/commit/b295af3d5bb12e09a502cae4a935d2e7f5d35d5c), [`8e1bd48`](https://github.com/clerk/javascript/commit/8e1bd48a91dc07751493f41416d2a68b89e114cc)]:
+  - @clerk/shared@4.15.1
+
 ## 1.1.1
 
 ### Patch Changes
